@@ -27,7 +27,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "ContextMenu.h"
-#import "Kit/SGElementInspector.h"
+#import "Redesigned/Kit/SGElementInspector.h"
 
 // After a pick of Spotify's, how long its sheet has to start going, or to push a page of its own (which shows
 // it at once), before it is taken to have stayed up for some other reason and is shown.
