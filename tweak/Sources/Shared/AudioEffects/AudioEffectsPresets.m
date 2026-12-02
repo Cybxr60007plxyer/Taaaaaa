@@ -881,5 +881,3 @@ UIViewController *SGDSPSettingsPage(void) {
     return [SGDSPPage new];
 }
 ```[cite: 3, 5, 6, 7]
-
-hit me with any build errors or tweaks you want on the preset curves
