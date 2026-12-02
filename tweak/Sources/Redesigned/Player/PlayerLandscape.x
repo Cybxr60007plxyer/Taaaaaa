@@ -1,0 +1,580 @@
+#import <objc/runtime.h>
+#import <objc/message.h>
+#import <UIKit/UIKit.h>
+#import "Core/SGCore.h"
+#import "Redesigned/Kit/SGRKit.h"
+#import "Redesigned/Lyrics/SGRKaraokeView.h"
+#import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/Lyrics/Lyrics.h"
+#import "Shared/LocalFiles/LocalFiles.h"
+#import "Shared/Player/PlayerState.h"
+#import "Player.h"
+
+static const CGFloat kSide = 32, kCoverGap = 16, kControlSide = 44, kColumnShare = 0.38;
+static const NSTimeInterval kLandscapeRest = 4;
+
+static UIWindow *sg_window;
+static BOOL sg_shut;
+
+@interface SGRLandscapeLyricsController : UIViewController <SGPlayerStateObserver, UIGestureRecognizerDelegate>
+@end
+
+static __weak SGRLandscapeLyricsController *sg_activeController;
+
+static BOOL SGPlayerLandscapeMotionAllowed(void) {
+    if (UIAccessibilityIsReduceMotionEnabled() || NSProcessInfo.processInfo.isLowPowerModeEnabled) {
+        return NO;
+    }
+    if (SGRPlayerBackground() == SGRPlayerBackgroundAnimated) {
+        return YES;
+    }
+    return SGMotionAppleMusicOn();
+}
+
+static NSString *SGRLandscapeAttributionText(void) {
+    NSString *source = SGLyricsSourceName ? SGLyricsSourceName() : nil;
+    if (source.length > 0) {
+        return [@"Lyrics from " stringByAppendingString:source];
+    }
+    return @"Lyrics from BiniLyrics";
+}
+
+static UIWindowScene *SGActiveWindowScene(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:UIWindowScene.class]) {
+            UIWindowScene *windowScene = (UIWindowScene *)scene;
+            if (windowScene.activationState == UISceneActivationStateForegroundActive ||
+                windowScene.activationState == UISceneActivationStateForegroundInactive) {
+                return windowScene;
+            }
+        }
+    }
+    return nil;
+}
+
+static void SGApplyLandscapeSceneOrientation(BOOL landscape) {
+    UIWindowScene *scene = SGActiveWindowScene();
+    if (!scene) return;
+    if (@available(iOS 16.0, *)) {
+        UIInterfaceOrientationMask mask = landscape ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait;
+        UIWindowSceneGeometryPreferencesIOS *prefs = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask];
+        [scene requestGeometryUpdateWithPreferences:prefs errorHandler:^(NSError * _Nonnull error) {
+            (void)error;
+        }];
+    }
+    for (UIWindow *window in scene.windows) {
+        [window.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+    }
+}
+
+static id SGLandscapePlayerInstance(SPTPlayerState *state) {
+    id player = nil;
+    if (state && [state respondsToSelector:@selector(player)]) {
+        player = [state valueForKey:@"player"];
+    }
+    if (!player) {
+        Class cls = objc_getClass("SPTPlayer") ?: objc_getClass("SPTPlayerImpl");
+        if (cls && [cls respondsToSelector:@selector(sharedInstance)]) {
+            player = [cls sharedInstance];
+        }
+    }
+    return player;
+}
+
+static void SGLandscapeSkipPrevious(void) {
+    id player = SGLandscapePlayerInstance(SGPlayerState());
+    if (!player) return;
+    if ([player respondsToSelector:@selector(skipToPreviousTrackWithOptions:callback:)]) {
+        ((void (*)(id, SEL, id, id))objc_msgSend)(player, @selector(skipToPreviousTrackWithOptions:callback:), nil, nil);
+    } else if ([player respondsToSelector:@selector(skipToPreviousTrack:)]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(player, @selector(skipToPreviousTrack:), nil);
+    } else if ([player respondsToSelector:@selector(skipToPreviousTrack)]) {
+        ((void (*)(id, SEL))objc_msgSend)(player, @selector(skipToPreviousTrack));
+    }
+}
+
+static void SGLandscapeTogglePlayPause(void) {
+    SPTPlayerState *state = SGPlayerState();
+    id player = SGLandscapePlayerInstance(state);
+    if (!player) return;
+    BOOL paused = state ? state.isPaused : NO;
+    if (paused) {
+        if ([player respondsToSelector:@selector(resumeWithOptions:callback:)]) {
+            ((void (*)(id, SEL, id, id))objc_msgSend)(player, @selector(resumeWithOptions:callback:), nil, nil);
+        } else if ([player respondsToSelector:@selector(resume)]) {
+            ((void (*)(id, SEL))objc_msgSend)(player, @selector(resume));
+        } else if ([player respondsToSelector:@selector(setPaused:callback:)]) {
+            ((void (*)(id, SEL, BOOL, id))objc_msgSend)(player, @selector(setPaused:callback:), NO, nil);
+        } else if ([player respondsToSelector:@selector(setPaused:)]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(player, @selector(setPaused:), NO);
+        }
+    } else {
+        if ([player respondsToSelector:@selector(pauseWithOptions:callback:)]) {
+            ((void (*)(id, SEL, id, id))objc_msgSend)(player, @selector(pauseWithOptions:callback:), nil, nil);
+        } else if ([player respondsToSelector:@selector(pause)]) {
+            ((void (*)(id, SEL))objc_msgSend)(player, @selector(pause));
+        } else if ([player respondsToSelector:@selector(setPaused:callback:)]) {
+            ((void (*)(id, SEL, BOOL, id))objc_msgSend)(player, @selector(setPaused:callback:), YES, nil);
+        } else if ([player respondsToSelector:@selector(setPaused:)]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(player, @selector(setPaused:), YES);
+        }
+    }
+}
+
+static void SGLandscapeSkipNext(void) {
+    id player = SGLandscapePlayerInstance(SGPlayerState());
+    if (!player) return;
+    if ([player respondsToSelector:@selector(skipToNextTrackWithOptions:callback:)]) {
+        ((void (*)(id, SEL, id, id))objc_msgSend)(player, @selector(skipToNextTrackWithOptions:callback:), nil, nil);
+    } else if ([player respondsToSelector:@selector(skipToNextTrack:)]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(player, @selector(skipToNextTrack:), nil);
+    } else if ([player respondsToSelector:@selector(skipToNextTrack)]) {
+        ((void (*)(id, SEL))objc_msgSend)(player, @selector(skipToNextTrack));
+    }
+}
+
+void SGRPlayerShowLandscape(BOOL show) {
+    if (show) {
+        if (!SGEnabled(SGRKeyLandscapeLyrics)) return;
+        sg_shut = NO;
+        UIWindowScene *scene = SGActiveWindowScene();
+        if (!scene) return;
+        if (!sg_window) {
+            sg_window = [[UIWindow alloc] initWithWindowScene:scene];
+            sg_window.windowLevel = UIWindowLevelNormal + 1;
+            sg_window.backgroundColor = UIColor.blackColor;
+        } else {
+            sg_window.windowScene = scene;
+        }
+        SGRLandscapeLyricsController *controller = sg_activeController;
+        if (!controller) {
+            controller = [SGRLandscapeLyricsController new];
+            sg_activeController = controller;
+        }
+        sg_window.rootViewController = controller;
+        sg_window.hidden = NO;
+        [sg_window makeKeyAndVisible];
+        SGApplyLandscapeSceneOrientation(YES);
+    } else {
+        sg_shut = YES;
+        UIWindow *closing = sg_window;
+        sg_window = nil;
+        sg_activeController = nil;
+        if (closing) {
+            closing.hidden = YES;
+            closing.rootViewController = nil;
+        }
+        SGApplyLandscapeSceneOrientation(NO);
+    }
+}
+
+void SGRPlayerLyricsOrientationChanged(void) {
+    BOOL allowed = SGEnabled(SGRKeyLandscapeLyrics);
+    if (!allowed) {
+        if (sg_window || sg_activeController) {
+            SGRPlayerShowLandscape(NO);
+        } else {
+            SGApplyLandscapeSceneOrientation(NO);
+        }
+        return;
+    }
+    SGRLandscapeLyricsController *controller = sg_activeController;
+    if (controller && controller.isViewLoaded) {
+        [controller performSelector:@selector(refreshMotionArtAnimated:) withObject:@YES];
+        [controller.view setNeedsLayout];
+    }
+    if (sg_window && !sg_shut) {
+        SGApplyLandscapeSceneOrientation(YES);
+    }
+}
+
+#pragma mark - the screen
+
+@implementation SGRLandscapeLyricsController {
+    SGRArtworkField *_field;
+    UIView *_motionPreview;
+    UIView *_scrim;
+    UIImageView *_cover;
+    SGMarqueeLabel *_title, *_artist;
+    UIButton *_shuffle;
+    UIStackView *_controls;
+    UIButton *_play, *_close;
+    UIView *_stage;
+    SGRKaraokeView *_lyrics;
+    UILabel *_attribution;
+    NSTimer *_rest;
+    UITapGestureRecognizer *_hide;
+    UIView *_shield;
+}
+
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    if (!SGEnabled(SGRKeyLandscapeLyrics)) {
+        return UIInterfaceOrientationMaskPortrait;
+    }
+    return sg_window.rootViewController == self ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait;
+}
+
+- (BOOL)prefersStatusBarHidden {
+    return YES;
+}
+
+- (BOOL)prefersHomeIndicatorAutoHidden {
+    return YES;
+}
+
+static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, SEL action, id target) {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setImage:[UIImage systemImageNamed:symbol withConfiguration:
+        [UIImageSymbolConfiguration configurationWithPointSize:size weight:UIImageSymbolWeightBold]] forState:UIControlStateNormal];
+    button.tintColor = UIColor.whiteColor;
+    button.accessibilityLabel = label;
+    [button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
+    [button.widthAnchor constraintEqualToConstant:kControlSide].active = YES;
+    [button.heightAnchor constraintEqualToConstant:kControlSide].active = YES;
+    return button;
+}
+
+- (void)updatePlayButtonPaused:(BOOL)paused {
+    NSString *symbol = paused ? @"play.fill" : @"pause.fill";
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightBold];
+    UIImage *image = [UIImage systemImageNamed:symbol withConfiguration:config];
+    [_play setImage:image forState:UIControlStateNormal];
+    _play.accessibilityLabel = paused ? @"Play" : @"Pause";
+}
+
+- (void)refreshShuffleAppearance {
+    BOOL shuffled = NO;
+    SPTPlayerState *state = SGPlayerState();
+    if ([state respondsToSelector:@selector(shuffle)]) {
+        shuffled = [[state valueForKey:@"shuffle"] boolValue];
+    }
+    _shuffle.tintColor = shuffled ? [UIColor colorWithRed:0.12 green:0.84 blue:0.38 alpha:1.0]
+                                  : [UIColor colorWithWhite:1 alpha:0.78];
+}
+
+- (void)toggleShuffle {
+    SPTPlayerState *state = SGPlayerState();
+    BOOL nextShuffle = NO;
+    if ([state respondsToSelector:@selector(shuffle)]) {
+        nextShuffle = ![[state valueForKey:@"shuffle"] boolValue];
+    }
+    id player = SGLandscapePlayerInstance(state);
+    if (player && [player respondsToSelector:@selector(setShuffle:callback:)]) {
+        ((void (*)(id, SEL, BOOL, id))objc_msgSend)(player, @selector(setShuffle:callback:), nextShuffle, nil);
+    } else if (player && [player respondsToSelector:@selector(setShuffle:)]) {
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(player, @selector(setShuffle:), nextShuffle);
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self refreshShuffleAppearance];
+    });
+}
+
+- (void)applyFonts {
+    _title.font = SGRFont(UIFontTextStyleTitle3, UIFontWeightBold, UIContentSizeCategoryExtraExtraExtraLarge);
+    _artist.font = SGRFont(UIFontTextStyleCallout, UIFontWeightRegular, UIContentSizeCategoryExtraExtraExtraLarge);
+    _attribution.font = SGRFont(UIFontTextStyleFootnote, UIFontWeightMedium, UIContentSizeCategoryExtraExtraExtraLarge);
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    [self applyFonts];
+    [self.view setNeedsLayout];
+}
+
+- (void)refreshMotionArtAnimated:(BOOL)animated {
+    BOOL wantAnimated = SGPlayerLandscapeMotionAllowed();
+    __weak SGRLandscapeLyricsController *weakSelf = self;
+    void (^arrived)(void) = !self.view.window ? nil : ^{
+        SGRLandscapeLyricsController *strongSelf = weakSelf;
+        if (strongSelf && strongSelf.view.window) [strongSelf refreshMotionArtAnimated:YES];
+    };
+    void (^apply)(void) = ^{
+        [self->_motionPreview removeFromSuperview];
+        self->_motionPreview = wantAnimated ? SGRPlayerMotionPreview(arrived) : nil;
+        if (self->_motionPreview) {
+            self->_motionPreview.frame = self.view.bounds;
+            [self.view insertSubview:self->_motionPreview aboveSubview:self->_field];
+        }
+        [self.view bringSubviewToFront:self->_scrim];
+        [self.view bringSubviewToFront:self->_cover];
+        [self.view bringSubviewToFront:self->_title];
+        [self.view bringSubviewToFront:self->_artist];
+        [self.view bringSubviewToFront:self->_shuffle];
+        [self.view bringSubviewToFront:self->_controls];
+        [self.view bringSubviewToFront:self->_stage];
+        [self.view bringSubviewToFront:self->_attribution];
+        [self.view bringSubviewToFront:self->_close];
+        self->_field.motionHeld = SGPlayerState().isPaused || self->_motionPreview != nil;
+    };
+    if (animated && self.view.window) {
+        [UIView transitionWithView:self.view duration:SGRCrossfade options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowAnimatedContent animations:apply completion:nil];
+    } else {
+        apply();
+    }
+    [self.view setNeedsLayout];
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = UIColor.blackColor;
+
+    _field = [[SGRArtworkField alloc] initWithFrame:self.view.bounds];
+    _field.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _field.showsBackdrop = YES;
+    _field.fluid = YES;
+    NSString *identity = nil;
+    UIImage *art = SGRNowPlayingArtwork(NULL, &identity);
+    if (art) [_field setArtwork:art identity:identity animated:NO];
+    [self.view addSubview:_field];
+
+    _scrim = [UIView new];
+    _scrim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.32];
+    _scrim.userInteractionEnabled = NO;
+    [self.view addSubview:_scrim];
+
+    _cover = [UIImageView new];
+    _cover.contentMode = UIViewContentModeScaleAspectFill;
+    _cover.clipsToBounds = YES;
+    _cover.layer.cornerRadius = SGRRadiusArtwork;
+    _cover.layer.cornerCurve = kCACornerCurveContinuous;
+    _cover.image = art;
+    [self.view addSubview:_cover];
+
+    _title = [SGMarqueeLabel new];
+    _title.textColor = UIColor.whiteColor;
+    _artist = [SGMarqueeLabel new];
+    _artist.textColor = [UIColor colorWithWhite:1 alpha:0.65];
+    [self applyFonts];
+    [self.view addSubview:_title];
+    [self.view addSubview:_artist];
+
+    _shuffle = controlButton(@"shuffle", 16, @"Shuffle", @selector(toggleShuffle), self);
+    [self.view addSubview:_shuffle];
+
+    _close = controlButton(@"arrow.down.right.and.arrow.up.left", 17, @"Exit full screen", @selector(turnBack), self);
+    [self.view addSubview:_close];
+
+    _play = controlButton(@"pause.fill", 30, @"Pause", @selector(togglePlay), self);
+    _controls = [[UIStackView alloc] initWithArrangedSubviews:@[
+        controlButton(@"backward.fill", 24, @"Previous track", @selector(prev), self),
+        _play,
+        controlButton(@"forward.fill", 24, @"Next track", @selector(next), self),
+    ]];
+    _controls.axis = UILayoutConstraintAxisHorizontal;
+    _controls.distribution = UIStackViewDistributionEqualSpacing;
+    _controls.alignment = UIStackViewAlignmentCenter;
+    [self.view addSubview:_controls];
+
+    _stage = [UIView new];
+    _stage.clipsToBounds = YES;
+    [self.view addSubview:_stage];
+
+    _lyrics = [SGRKaraokeView new];
+    [_stage addSubview:_lyrics];
+
+    _attribution = [UILabel new];
+    _attribution.text = SGRLandscapeAttributionText();
+    _attribution.textColor = [UIColor colorWithWhite:1 alpha:0.48];
+    [self applyFonts];
+    [self.view addSubview:_attribution];
+
+    _hide = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tap:)];
+    _hide.delegate = self;
+    _hide.cancelsTouchesInView = NO;
+    [self.view addGestureRecognizer:_hide];
+
+    _shield = [UIView new];
+    _shield.backgroundColor = UIColor.clearColor;
+    _shield.hidden = YES;
+    [_shield addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(wake)]];
+    [self.view addSubview:_shield];
+
+    [self playerStateDidChange:SGPlayerState()];
+    SGAddPlayerStateObserver(self);
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(artworkChanged) name:SGRArtworkDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(lyricsChanged) name:SGRLyricsDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(motionChanged) name:SGRMotionDidChangeNotification object:nil];
+}
+
+- (void)dealloc {
+    [_rest invalidate];
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self refreshMotionArtAnimated:NO];
+    [self startRestTimerIfNeeded];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [_rest invalidate];
+    _rest = nil;
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect bounds = self.view.bounds;
+    if (CGRectIsEmpty(bounds)) return;
+
+    _field.frame = bounds;
+    _scrim.frame = bounds;
+    if (_motionPreview) {
+        _motionPreview.frame = bounds;
+    }
+
+    UIEdgeInsets safe = self.view.safeAreaInsets;
+    CGFloat left = safe.left + kSide;
+    CGFloat right = bounds.size.width - safe.right - kSide;
+    CGFloat top = safe.top + 20;
+    CGFloat bottom = bounds.size.height - safe.bottom - 20;
+    CGFloat usableW = MAX(200, right - left);
+    CGFloat usableH = MAX(160, bottom - top);
+
+    CGFloat leftColW = floor(usableW * kColumnShare);
+    CGFloat stageX = left + leftColW + kCoverGap;
+    CGFloat stageW = MAX(140, right - stageX);
+
+    CGFloat maxCoverByH = usableH - 116;
+    CGFloat side = MAX(96, MIN(leftColW, MIN(maxCoverByH, 210)));
+    CGFloat coverX = left + floor((leftColW - side) * 0.5);
+    _cover.frame = CGRectMake(coverX, top, side, side);
+
+    CGFloat metaY = CGRectGetMaxY(_cover.frame) + 12;
+    CGFloat shuffleW = kControlSide;
+    CGFloat metaW = MAX(80, leftColW - shuffleW - 8);
+    _title.frame = CGRectMake(left, metaY, metaW, 24);
+    _artist.frame = CGRectMake(left, CGRectGetMaxY(_title.frame) + 2, metaW, 20);
+    _shuffle.frame = CGRectMake(left + leftColW - shuffleW, metaY + 2, shuffleW, shuffleW);
+
+    CGFloat ctrlW = MIN(leftColW, 184);
+    CGFloat ctrlX = left + floor((leftColW - ctrlW) * 0.5);
+    CGFloat ctrlY = MIN(bottom - kControlSide, CGRectGetMaxY(_artist.frame) + 14);
+    _controls.frame = CGRectMake(ctrlX, ctrlY, ctrlW, kControlSide);
+
+    _close.frame = CGRectMake(right - kControlSide, safe.top + 10, kControlSide, kControlSide);
+
+    CGFloat attrH = 18;
+    _attribution.text = SGRLandscapeAttributionText();
+    [_attribution sizeToFit];
+    CGFloat attrW = MIN(stageW, CGRectGetWidth(_attribution.bounds));
+    _attribution.frame = CGRectMake(stageX, bottom - attrH, attrW, attrH);
+
+    CGFloat stageH = MAX(100, bottom - attrH - 10 - top);
+    _stage.frame = CGRectMake(stageX, top, stageW, stageH);
+    _lyrics.frame = _stage.bounds;
+
+    _shield.frame = bounds;
+}
+
+- (void)playerStateDidChange:(SPTPlayerState *)state {
+    NSString *title = [state.track respondsToSelector:@selector(metadata)] ? [state.track valueForKeyPath:@"metadata.title"] : nil;
+    if (!title && [state.track respondsToSelector:@selector(trackTitle)]) {
+        title = [state.track valueForKey:@"trackTitle"];
+    }
+    NSString *artist = [state.track respondsToSelector:@selector(artistName)] ? [state.track valueForKey:@"artistName"] : nil;
+    _title.text = title ?: @"";
+    _artist.text = artist ?: @"";
+    [self updatePlayButtonPaused:state.isPaused];
+    [self refreshShuffleAppearance];
+    _field.motionHeld = state.isPaused || _motionPreview != nil;
+}
+
+- (void)artworkChanged {
+    NSString *identity = nil;
+    UIImage *art = SGRNowPlayingArtwork(NULL, &identity);
+    if (art) {
+        [_field setArtwork:art identity:identity animated:YES];
+        _cover.image = art;
+    }
+    [self refreshMotionArtAnimated:YES];
+}
+
+- (void)lyricsChanged {
+    _attribution.text = SGRLandscapeAttributionText();
+    if ([_lyrics respondsToSelector:@selector(reloadLyrics)]) {
+        ((void (*)(id, SEL))objc_msgSend)(_lyrics, @selector(reloadLyrics));
+    }
+    [_lyrics setNeedsLayout];
+    [self.view setNeedsLayout];
+}
+
+- (void)motionChanged {
+    [self refreshMotionArtAnimated:YES];
+}
+
+- (void)prev {
+    [self startRestTimerIfNeeded];
+    SGLandscapeSkipPrevious();
+}
+
+- (void)togglePlay {
+    [self startRestTimerIfNeeded];
+    SGLandscapeTogglePlayPause();
+}
+
+- (void)next {
+    [self startRestTimerIfNeeded];
+    SGLandscapeSkipNext();
+}
+
+- (void)turnBack {
+    [_rest invalidate];
+    _rest = nil;
+    SGRPlayerShowLandscape(NO);
+}
+
+- (void)tap:(UITapGestureRecognizer *)sender {
+    CGPoint pt = [sender locationInView:self.view];
+    if (CGRectContainsPoint(_controls.frame, pt) || CGRectContainsPoint(_shuffle.frame, pt) || CGRectContainsPoint(_close.frame, pt)) {
+        [self startRestTimerIfNeeded];
+        return;
+    }
+    if (_shield.hidden) {
+        [self restControls];
+    } else {
+        [self wake];
+    }
+}
+
+- (void)startRestTimerIfNeeded {
+    [_rest invalidate];
+    _rest = nil;
+    if (!SGFlag(SGRKeyLyricsLandscapeAutoHide, NO)) return;
+    _rest = [NSTimer scheduledTimerWithTimeInterval:kLandscapeRest target:self selector:@selector(restControls) userInfo:nil repeats:NO];
+}
+
+- (void)restControls {
+    [_rest invalidate];
+    _rest = nil;
+    _shield.hidden = NO;
+    [UIView animateWithDuration:SGRCrossfade animations:^{
+        self->_cover.alpha = 0.0;
+        self->_title.alpha = 0.0;
+        self->_artist.alpha = 0.0;
+        self->_shuffle.alpha = 0.0;
+        self->_controls.alpha = 0.0;
+        self->_close.alpha = 0.0;
+    }];
+}
+
+- (void)wake {
+    _shield.hidden = YES;
+    [UIView animateWithDuration:SGRCrossfade animations:^{
+        self->_cover.alpha = 1.0;
+        self->_title.alpha = 1.0;
+        self->_artist.alpha = 1.0;
+        self->_shuffle.alpha = 1.0;
+        self->_controls.alpha = 1.0;
+        self->_close.alpha = 1.0;
+    }];
+    [self startRestTimerIfNeeded];
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
+    #pragma unused(gestureRecognizer, otherGestureRecognizer)
+    return YES;
+}
+
+@end
