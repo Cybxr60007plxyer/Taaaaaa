@@ -1,4 +1,3 @@
-line
 #import "Core/SGCore.h"
 #import "Diagnostics/Diagnostics.h"
 
