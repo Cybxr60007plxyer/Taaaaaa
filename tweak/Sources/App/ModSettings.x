@@ -26,6 +26,10 @@
 #import "App/About/About.h"
 #import "Pages.h"
 #import "Shared/AutoMix/AutoMix.h"
+#import "Shared/GameMode/GameMode.h"
+#import "Shared/PlayerTitleColor/PlayerTitleColor.h"
+#import "Redesigned/Playlist/PlaylistMotion.h"
+#import "Shared/AirPlay/AirPlay.h"
 #import "Shared/NOVA/NOVA.h"
 #import "Shared/TaurusIntro/TaurusOnboarding.h"
 
@@ -676,6 +680,22 @@ static UIViewController *modSettingsPage(void) {
     autoMix.value = ^NSString *{ return SGFlag(SGKeyAutoMix, NO) ? SGAutoMixStatus() : @"Off"; };
     autoMix.refreshOn = SGAutoMixStatusDidChangeNotification;
 
+    SGModRow *gameMode = coloredPageRow(@"Game Mode", @"gamecontroller.fill", teal, ^UIViewController *{ return SGGameModeSettingsPage(); });
+    gameMode.value = ^NSString *{ return SGGameModeSummary(); };
+    gameMode.refreshOn = SGGameModeDidChangeNotification;
+
+    SGModRow *titleColor = coloredPageRow(@"Player title color", @"textformat", purple, ^UIViewController *{ return SGPlayerTitleColorSettingsPage(); });
+    titleColor.value = ^NSString *{ return SGInt(SGKeyPlayerTitleColorMode, 0) == 1 ? @"Rainbow" : @"Custom color"; };
+    titleColor.refreshOn = SGPlayerTitleColorDidChangeNotification;
+
+    SGModRow *playlistMotion = coloredPageRow(@"Animated playlist cover", @"photo.artframe", purple, ^UIViewController *{ return SGPlaylistMotionSettingsPage(); });
+    playlistMotion.value = ^NSString *{ return SGPlaylistMotionEnabled() ? @"On" : @"Off"; };
+    playlistMotion.refreshOn = SGPlaylistMotionDidChangeNotification;
+
+    SGModRow *airPlay = coloredPageRow(@"TV / AirPlay", @"airplayvideo", teal, ^UIViewController *{ return SGAirPlaySettingsPage(); });
+    airPlay.value = ^NSString *{ return SGAirPlayOutputActive() ? @"Connected" : @"Settings"; };
+    airPlay.refreshOn = SGAirPlayRouteDidChangeNotification;
+
     SGModRow *flashlightSync = coloredPageRow(
         @"Flashlight Sync",
         @"flashlight.on.fill",
@@ -702,6 +722,10 @@ static UIViewController *modSettingsPage(void) {
         audioEffects,
         nova,
         autoMix,
+        gameMode,
+        titleColor,
+        playlistMotion,
+        airPlay,
         flashlightSync,
     ]];
     if (@available(iOS 17.0, *)) {

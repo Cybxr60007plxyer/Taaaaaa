@@ -2,6 +2,9 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Playlist.h"
 #import <objc/message.h>
+#import <AVFoundation/AVFoundation.h>
+#import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "PlaylistMotion.h"
 
 static const CGFloat kDissolve = 0.46, kTopScrim = 140, kTopScrimAlpha = 0.28;
 static const CGFloat kMinHero = 120, kMinCover = 80;
@@ -57,11 +60,18 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
 @property (nonatomic, readonly) UIImageView *picture;
 @property (nonatomic) CGFloat coverPixels;   // the widest copy of the artwork it has been shown
 - (void)followCover:(UIImageView *)source;
+- (void)setMotionFile:(NSURL *)file;
 @end
 
 @implementation SGRPlaylistHero {
     CAGradientLayer *_scrim, *_dissolve;   // the dissolve is the layer's mask
     __weak UIImageView *_cover;
+    AVPlayerLayer *_motionLayer;
+    AVQueuePlayer *_motionPlayer;
+    AVPlayerLooper *_motionLooper;
+    SGMotionFollower *_motionFollower;
+    id _motionObserver;
+    NSArray *_motionLifecycleObservers;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -75,6 +85,59 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     _picture.clipsToBounds = YES;
     _picture.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:_picture];
+
+    _motionLayer = [AVPlayerLayer layer];
+    _motionLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
+    _motionLayer.hidden = YES;
+    [_picture.layer addSublayer:_motionLayer];
+
+    __weak SGRPlaylistHero *weakSelf = self;
+    _motionFollower = [[SGMotionFollower alloc] initWithBegin:^BOOL(NSString *uri, SPTPlayerState *state) {
+        SGRPlaylistHero *hero = weakSelf;
+        return hero && SGPlaylistMotionEnabled() && hero.window != nil
+            && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+            && !UIAccessibilityIsReduceMotionEnabled() && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
+    } found:^(NSString *uri, NSURL *file) {
+        [weakSelf setMotionFile:file];
+    }];
+    _motionObserver = [NSNotificationCenter.defaultCenter addObserverForName:SGPlaylistMotionDidChangeNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            SGRPlaylistHero *hero = weakSelf;
+
+            if (!hero) return;
+
+            BOOL allowed = hero.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+
+                && SGPlaylistMotionEnabled() && !UIAccessibilityIsReduceMotionEnabled()
+
+                && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
+
+            if (!allowed) [hero setMotionFile:nil];
+
+            [hero->_motionFollower restart];
+        }];
+    NSMutableArray *lifecycleObservers = [NSMutableArray array];
+    for (NSNotificationName name in @[UIApplicationDidBecomeActiveNotification, UIApplicationWillResignActiveNotification,
+                                      NSProcessInfoPowerStateDidChangeNotification, UIAccessibilityReduceMotionStatusDidChangeNotification]) {
+        id observer = [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
+            usingBlock:^(NSNotification *note) {
+                SGRPlaylistHero *hero = weakSelf;
+
+                if (!hero) return;
+
+                BOOL allowed = hero.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+
+                    && SGPlaylistMotionEnabled() && !UIAccessibilityIsReduceMotionEnabled()
+
+                    && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
+
+                if (!allowed) [hero setMotionFile:nil];
+
+                [hero->_motionFollower restart];
+            }];
+        [lifecycleObservers addObject:observer];
+    }
+    _motionLifecycleObservers = [lifecycleObservers copy];
 
     // Above the picture's own layer whatever else is added to the view later.
     _scrim = [CAGradientLayer layer];
@@ -92,6 +155,7 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect bounds = self.bounds;
+    _motionLayer.frame = bounds;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _scrim.frame = CGRectMake(0, 0, bounds.size.width, MIN(kTopScrim, bounds.size.height));
@@ -108,6 +172,40 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     _cover = source;
     __weak SGRPlaylistHero *weakSelf = self;
     SGRObserveImage(source, ^(UIImageView *view) { [weakSelf takeCover:view late:YES]; });
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.window) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self->_motionFollower restart]; });
+    } else {
+        [self setMotionFile:nil];
+    }
+}
+
+- (void)setMotionFile:(NSURL *)file {
+    if (!file || !SGPlaylistMotionEnabled() || !self.window) {
+        [_motionPlayer pause];
+        _motionLayer.player = nil;
+        _motionLayer.hidden = YES;
+        _motionLooper = nil;
+        _motionPlayer = nil;
+        return;
+    }
+    AVPlayerItem *item = [AVPlayerItem playerItemWithURL:file];
+    AVQueuePlayer *player = [AVQueuePlayer queuePlayerWithItems:@[]];
+    if (!item || !player) return;
+    _motionPlayer = player;
+    _motionLooper = [AVPlayerLooper playerLooperWithPlayer:player templateItem:item];
+    _motionLayer.player = player;
+    _motionLayer.hidden = NO;
+    [player play];
+}
+
+- (void)dealloc {
+    if (_motionObserver) [NSNotificationCenter.defaultCenter removeObserver:_motionObserver];
+    for (id observer in _motionLifecycleObservers) [NSNotificationCenter.defaultCenter removeObserver:observer];
+    [_motionPlayer pause];
 }
 
 - (void)takeCover:(UIImageView *)source late:(BOOL)late {

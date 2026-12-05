@@ -5,7 +5,7 @@
 
 static SGModRow *contextRow(NSString *title, NSString *key) {
     SGModRow *row = SGSwitchRow(title, nil, key);
-    row.waitsOn = SGKeyAutoMix;
+    if (![key isEqualToString:SGKeyAutoMixAvoidRepeats]) row.waitsOn = SGKeyAutoMix;
     row.changed = ^(BOOL on) { SGAutoMixSettingsChanged(); };
     return row;
 }
@@ -83,14 +83,14 @@ UIViewController *SGAutoMixSettingsPage(void) {
         [top presentViewController:alert animated:YES completion:nil];
     });
     return [[SGModPage alloc] initWithTitle:@"AutoMix"
-                                      intro:@"Restart Spotify after enabling AutoMix, then start playback from a playlist or album. Start playback again after changing the context options."
+                                      intro:@"AutoMix changes Spotify transition settings. Smart Shuffle filters repeated and recently played tracks independently. Restart Spotify after enabling either feature, then start playback again after changing context options."
                                    sections:@[
         SGSection(nil, @[enabled, style, length]),
         SGNotedSection(@"Apply to", @[
             contextRow(@"Playlists", SGKeyAutoMixPlaylists), contextRow(@"Albums", SGKeyAutoMixAlbums),
             contextRow(@"Liked Songs", SGKeyAutoMixLikedSongs), contextRow(@"Artists and radio", SGKeyAutoMixRadio),
             contextRow(@"Queued songs", SGKeyAutoMixQueue), contextRow(@"Autoplay", SGKeyAutoMixAutoplay),
-            contextRow(@"No repeat songs", SGKeyAutoMixAvoidRepeats),
+            contextRow(@"Smart Shuffle · avoid repeats", SGKeyAutoMixAvoidRepeats),
         ], @"Other playback keeps Spotify's own settings. Podcasts, audiobooks, local files and ads are left alone."),
         SGSection(@"Try it", @[apply, preview]),
         SGSection(@"Status", @[status, last, details, config]),

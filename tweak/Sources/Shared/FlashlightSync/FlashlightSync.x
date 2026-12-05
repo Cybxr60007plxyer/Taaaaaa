@@ -7,6 +7,7 @@
 #import <string.h>
 
 #import "FlashlightSync.h"
+#import "Shared/AirPlay/AirPlay.h"
 #import "Settings/SGModPage.h"
 #import "Shared/Audio/SGAudioPipeline.h"
 
@@ -92,8 +93,9 @@ static double SGFlashSecondsSince(uint64_t ticks) {
 }
 
 static BOOL SGFlashPreferenceEnabled(void) {
-    return [[NSUserDefaults standardUserDefaults]
-        boolForKey:SGKeyFlashlightEnabled];
+    BOOL enabled = [[NSUserDefaults standardUserDefaults] boolForKey:SGKeyFlashlightEnabled];
+    if (enabled && SGAirPlayOutputActive() && ![[NSUserDefaults standardUserDefaults] boolForKey:SGKeyAirPlayFlashlightEnabled]) return NO;
+    return enabled;
 }
 
 static NSInteger SGFlashPreferenceSource(void) {

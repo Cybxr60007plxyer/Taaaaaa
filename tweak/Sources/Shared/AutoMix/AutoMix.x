@@ -17,6 +17,27 @@ static dispatch_queue_t sgMixQueue(void) {
 
 static NSMutableArray<NSString *> *sgRecentURIs;
 static NSMutableArray<NSNumber *> *sgRecentDurations;
+static NSString *const sgRecentHistoryKey = @"spotifyglass.automix.recentTrackURIs";
+
+static void sgLoadRecentHistoryIfNeeded(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSArray *saved = [NSUserDefaults.standardUserDefaults arrayForKey:sgRecentHistoryKey];
+        sgRecentURIs = [NSMutableArray array];
+        for (id value in saved) {
+            if (![value isKindOfClass:NSString.class] || ![value hasPrefix:@"spotify:track:"]) continue;
+            [sgRecentURIs addObject:value];
+            if (sgRecentURIs.count >= 100) break;
+        }
+    });
+}
+
+static void sgPersistRecentHistory(void) {
+    if (sgRecentURIs.count > 100) {
+        [sgRecentURIs removeObjectsInRange:NSMakeRange(0, sgRecentURIs.count - 100)];
+    }
+    [NSUserDefaults.standardUserDefaults setObject:[sgRecentURIs copy] forKey:sgRecentHistoryKey];
+}
 static NSString *sgLastTrackedURI;
 static NSString *sgLastContextURI;
 static NSString *sgLastMixSnapshot;
@@ -160,9 +181,10 @@ static NSInteger sgComputedBlendSeconds(NSInteger configured) {
 }
 
 static id sgFilterPayload(id obj) {
-    if (!obj || !SGAutoMixEnabled() || !SGAutoMixAvoidRepeatsEnabled()) {
+    if (!obj || !SGAutoMixAvoidRepeatsEnabled()) {
         return obj;
     }
+    sgLoadRecentHistoryIfNeeded();
 
     __block NSArray<NSString *> *recentSnapshot = nil;
     __block NSString *lastTrackedSnapshot = nil;
@@ -172,36 +194,35 @@ static id sgFilterPayload(id obj) {
         lastTrackedSnapshot = [sgLastTrackedURI copy];
     });
 
-    if (!recentSnapshot.count && !lastTrackedSnapshot.length) return obj;
-
     if ([obj isKindOfClass:NSArray.class]) {
         NSArray *arr = (NSArray *)obj;
         NSMutableArray *filtered = [NSMutableArray arrayWithCapacity:arr.count];
+        NSMutableSet<NSString *> *seen = [NSMutableSet set];
 
         for (NSUInteger i = 0; i < arr.count; i++) {
             id item = arr[i];
-
-            // Preserve the first context item.
-            if (i == 0) {
-                [filtered addObject:item];
-                continue;
-            }
-
             NSString *uri = nil;
-
             if ([item isKindOfClass:NSDictionary.class]) {
                 uri = sgURIString(item[@"uri"] ?: item[@"URI"]);
             } else {
                 uri = sgURIString(item);
             }
 
-            if (uri.length &&
-                ([uri isEqualToString:lastTrackedSnapshot] ||
-                 [recentSnapshot containsObject:uri])) {
+            // Keep the context's first item, but never repeat it later in the same payload.
+            if (i == 0) {
+                [filtered addObject:item];
+                if (uri.length) [seen addObject:uri];
+                continue;
+            }
+
+            if (uri.length && ([seen containsObject:uri] ||
+                               [uri isEqualToString:lastTrackedSnapshot] ||
+                               [recentSnapshot containsObject:uri])) {
                 continue;
             }
 
             [filtered addObject:item];
+            if (uri.length) [seen addObject:uri];
         }
 
         return filtered.count == arr.count ? obj : filtered;
@@ -230,20 +251,21 @@ static id sgFilterPayload(id obj) {
 
 static id sgPrepareContext(id context) {
     id copied = SGAutoMixCopyContext(context);
-    if (!copied || !SGAutoMixEnabled()) return copied;
+    if (!copied || (!SGAutoMixEnabled() && !SGAutoMixAvoidRepeatsEnabled())) return copied;
     id filtered = sgFilterPayload(copied);
     return filtered ?: copied;
 }
 
 static id sgPrepareRequest(id request, BOOL nested) {
     id copied = SGAutoMixCopyRequest(request, nested);
-    if (!copied || !SGAutoMixEnabled()) return copied;
+    if (!copied || (!SGAutoMixEnabled() && !SGAutoMixAvoidRepeatsEnabled())) return copied;
     id filtered = sgFilterPayload(copied);
     return filtered ?: copied;
 }
 
 static void sgEmitMixTelemetry(SPTPlayerState *state) {
-    if (!SGAutoMixEnabled() || !state) return;
+    if ((!SGAutoMixEnabled() && !SGAutoMixAvoidRepeatsEnabled()) || !state) return;
+    sgLoadRecentHistoryIfNeeded();
     NSString *uri = sgURIString(state.track) ?: @"";
     NSString *ctx = sgURIString(state.contextURI) ?: @"";
     double durSec = sgExtractDurationSec(state);
@@ -259,6 +281,7 @@ static void sgEmitMixTelemetry(SPTPlayerState *state) {
             while (sgRecentURIs.count > 100) {
                 [sgRecentURIs removeObjectAtIndex:0];
             }
+            sgPersistRecentHistory();
 
             if (durSec > 15.0 && durSec < 1800.0) {
                 if (!sgRecentDurations) sgRecentDurations = [NSMutableArray array];
@@ -275,7 +298,7 @@ static void sgEmitMixTelemetry(SPTPlayerState *state) {
         }
     });
 
-    if (contextChanged) {
+    if (contextChanged && SGAutoMixEnabled()) {
         SGAutoMixApplyCurrentPlayback();
     }
 
