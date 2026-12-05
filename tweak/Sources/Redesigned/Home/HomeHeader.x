@@ -37,6 +37,7 @@ static CGFloat sg_scrollProgress;
 // How far the page scrolls before the big title and the avatar are gone and the bar is fully in.
 static const CGFloat kFadeDistance = 48;
 static NSString *sg_tabName;
+static BOOL sg_revealFiltersForNavigation;
 
 static void vanish(UIView *view) {
     if (!view) return;
@@ -146,6 +147,24 @@ static void applyScroll(UIScrollView *list) {
     }
 }
 
+void SGRHomeRevealFilterPills(BOOL reveal) {
+    sg_revealFiltersForNavigation = reveal;
+    UIWindow *window = UIApplication.sharedApplication.keyWindow;
+    if (!window) return;
+    __block UIView *pills = nil;
+    SGForEachView(window, ^(UIView *view) {
+        if (!pills && [NSStringFromClass(view.class) containsString:@"PillScrollView"]) pills = view;
+    });
+    for (UIView *view = pills; view; view = view.superview) {
+        view.hidden = NO;
+        view.alpha = 1;
+        view.userInteractionEnabled = YES;
+        view.accessibilityElementsHidden = NO;
+        if ([NSStringFromClass(view.class) containsString:@"HomeHeaderView"]) break;
+    }
+    if (sg_title && reveal) sg_title.alpha = 0;
+}
+
 void SGRHomeProfilePhotoPreferenceChanged(void) {
     if (!sg_face) return;
     BOOL visible = SGFlag(SGRKeyNavbarProfilePhoto, YES);
@@ -177,6 +196,19 @@ static void layoutHeader(UIViewController *page) {
     // Everything else in the stack goes; a part that holds the avatar stays.
     for (UIView *part in stack.arrangedSubviews) {
         if (face && [face isDescendantOfView:part]) continue;
+        if (sg_revealFiltersForNavigation) {
+            __block BOOL holdsPills = NO;
+            SGForEachView(part, ^(UIView *view) {
+                if ([NSStringFromClass(view.class) containsString:@"PillScrollView"]) holdsPills = YES;
+            });
+            if (holdsPills) {
+                part.hidden = NO;
+                part.alpha = 1;
+                part.userInteractionEnabled = YES;
+                part.accessibilityElementsHidden = NO;
+                continue;
+            }
+        }
         vanish(part);
     }
     SGRNavbarSetProfilePhotoVisible(face);
@@ -202,6 +234,7 @@ static void layoutHeader(UIViewController *page) {
     if (!CGRectEqualToRect(title.frame, frame)) title.frame = frame;
 
     sg_title = title;
+    if (sg_revealFiltersForNavigation) title.alpha = 0;
     sg_face = face;
     UIView *wrapper = header.superview;
     if (wrapper && SGRHomeGlassStyle()) {

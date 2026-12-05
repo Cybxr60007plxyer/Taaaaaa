@@ -1,5 +1,6 @@
 #import "Core/SGCore.h"
 #import "Shared/Navigation/Links.h"
+#import "Redesigned/Home/Home.h"
 #import "NewReleases.h"
 
 static NSInteger sg_newReleasesPhase;
@@ -43,9 +44,10 @@ static UIControl *findControl(UIView *root, NSString *title, BOOL requireVisible
 }
 
 static void revealHomePills(UIView *scroll) {
+    SGRHomeRevealFilterPills(YES);
     for (UIView *view = scroll; view; view = view.superview) {
-        if (view.hidden) view.hidden = NO;
-        if (view.alpha < 1) view.alpha = 1;
+        view.hidden = NO;
+        view.alpha = 1;
         view.userInteractionEnabled = YES;
         view.accessibilityElementsHidden = NO;
         if ([NSStringFromClass(view.class) containsString:@"HomeHeaderView"]) break;
@@ -74,6 +76,7 @@ static void advanceNewReleases(UIWindow *window) {
     UIControl *following = findControl(window, @"Following", YES);
     if (!following) return;
     sg_newReleasesPhase = 0;
+    SGRHomeRevealFilterPills(NO);
     SGLog(@"new releases: selecting Music Following feed");
     [following sendActionsForControlEvents:UIControlEventTouchUpInside];
 }
@@ -82,8 +85,10 @@ void SGOpenNewReleasesTab(void) {
     sg_newReleasesPhase = 1;
     NSUInteger generation = ++sg_newReleasesGeneration;
     NSURL *home = [NSURL URLWithString:@"spotify:home"];
+    SGRHomeRevealFilterPills(YES);
     if (!SGOpenSpotifyURI(home)) {
         sg_newReleasesPhase = 0;
+        SGRHomeRevealFilterPills(NO);
         SGLog(@"new releases: Spotify Home could not be opened");
         return;
     }
@@ -91,6 +96,7 @@ void SGOpenNewReleasesTab(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (sg_newReleasesGeneration == generation && sg_newReleasesPhase) {
             sg_newReleasesPhase = 0;
+            SGRHomeRevealFilterPills(NO);
             SGLog(@"new releases: filter navigation timed out; left Spotify on Home");
         }
     });
