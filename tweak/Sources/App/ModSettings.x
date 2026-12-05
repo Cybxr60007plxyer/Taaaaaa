@@ -700,6 +700,7 @@ static UIViewController *modSettingsPage(void) {
     NSMutableArray<SGModRow *> *mediaRows = [NSMutableArray arrayWithArray:@[
         downloads,
         audioEffects,
+        nova,
         autoMix,
         flashlightSync,
     ]];
