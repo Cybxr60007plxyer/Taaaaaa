@@ -1179,25 +1179,19 @@ static void sgr_enqueueFortniteTestReminder(UNUserNotificationCenter *center) {
 
     UNMutableNotificationContent *content = [UNMutableNotificationContent new];
     content.title = @"FORTNITE // OUT OF TIME";
-    content.subtitle = @"The Chapter finale is today";
+    content.subtitle = @"Taurus just opened";
     content.body = kSGRFortniteReminderBody;
     content.sound = [UNNotificationSound defaultSound];
     content.userInfo = @{ @"taurus.destination": @"fortnite-out-of-time" };
 
-    NSCalendar *calendar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
-    calendar.timeZone = [NSTimeZone timeZoneWithName:@"America/New_York"];
-    NSDateComponents *fireDate = [NSDateComponents new];
-    fireDate.year = 2026;
-    fireDate.month = 12;
-    fireDate.day = 5;
-    fireDate.hour = 13;
-    fireDate.minute = 15;
-    fireDate.second = 0;
-    UNCalendarNotificationTrigger *trigger = [UNCalendarNotificationTrigger triggerWithDateMatchingComponents:fireDate repeats:NO];
-    UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:kSGRFortniteReminderID content:content trigger:trigger];
+    // Fire shortly after Taurus is opened; no hard-coded calendar date or time.
+    UNTimeIntervalNotificationTrigger *trigger =
+        [UNTimeIntervalNotificationTrigger triggerWithTimeInterval:1.0 repeats:NO];
+    UNNotificationRequest *request =
+        [UNNotificationRequest requestWithIdentifier:kSGRFortniteReminderID content:content trigger:trigger];
     [center addNotificationRequest:request withCompletionHandler:^(NSError * _Nullable error) {
         if (error) NSLog(@"[Taurus FortniteReminder] Scheduling failed: %@", error);
-        else NSLog(@"[Taurus FortniteReminder] 1:15 PM ET event reminder scheduled");
+        else NSLog(@"[Taurus FortniteReminder] Next-launch reminder scheduled");
     }];
 }
 
