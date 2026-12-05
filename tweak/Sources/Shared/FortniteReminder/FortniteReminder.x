@@ -457,26 +457,42 @@ static void sgr_presentFortniteEventPage(void) {
 - (void)startFortniteAudioWithIntro:(BOOL)playIntro {
     if (!self.soundEnabled) return;
     NSError *sessionError = nil;
-    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:&sessionError];
-    [[AVAudioSession sharedInstance] setActive:YES error:nil];
+    AVAudioSession *audioSession = [AVAudioSession sharedInstance];
+    BOOL categorySet = [audioSession setCategory:AVAudioSessionCategoryPlayback
+                                     withOptions:AVAudioSessionCategoryOptionMixWithOthers
+                                           error:&sessionError];
+    if (!categorySet) NSLog(@"[Taurus FortniteReminder] Audio category failed: %@", sessionError);
+    NSError *activationError = nil;
+    if (![audioSession setActive:YES error:&activationError]) {
+        NSLog(@"[Taurus FortniteReminder] Audio session activation failed: %@", activationError);
+    }
     if (!self.ambiencePlayer || !self.ambiencePlayer.isPlaying) {
-        self.ambiencePlayer = [[AVAudioPlayer alloc] initWithData:sgr_fortniteAudioData(0) error:nil];
-        self.ambiencePlayer.numberOfLoops = -1;
-        self.ambiencePlayer.volume = 0.16;
-        [self.ambiencePlayer prepareToPlay];
-        [self.ambiencePlayer play];
+        NSError *ambienceError = nil;
+        self.ambiencePlayer = [[AVAudioPlayer alloc] initWithData:sgr_fortniteAudioData(0) error:&ambienceError];
+        if (!self.ambiencePlayer) {
+            NSLog(@"[Taurus FortniteReminder] Ambience player creation failed: %@", ambienceError);
+        } else {
+            self.ambiencePlayer.numberOfLoops = -1;
+            self.ambiencePlayer.volume = 0.24;
+            [self.ambiencePlayer prepareToPlay];
+            if (![self.ambiencePlayer play]) NSLog(@"[Taurus FortniteReminder] Ambience playback failed");
+        }
     }
     if (playIntro) [self playFortniteEffect:1 volume:0.72];
 }
 
 - (void)playFortniteEffect:(NSUInteger)kind volume:(float)volume {
     if (!self.soundEnabled) return;
-    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithData:sgr_fortniteAudioData(kind) error:nil];
-    if (!player) return;
+    NSError *playerError = nil;
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithData:sgr_fortniteAudioData(kind) error:&playerError];
+    if (!player) {
+        NSLog(@"[Taurus FortniteReminder] Effect player creation failed: %@", playerError);
+        return;
+    }
     self.effectPlayer = player;
     player.volume = volume;
     [player prepareToPlay];
-    [player play];
+    if (![player play]) NSLog(@"[Taurus FortniteReminder] Effect playback failed (kind %lu)", (unsigned long)kind);
 }
 
 - (void)toggleSound {
