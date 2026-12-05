@@ -155,9 +155,19 @@ static void applyScroll(UIScrollView *list) {
     }
 }
 
+static UIWindow *activeKeyWindow(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            if (window.isKeyWindow) return window;
+        }
+    }
+    return nil;
+}
+
 void SGRHomeRevealFilterPills(BOOL reveal) {
     sg_revealFiltersForNavigation = reveal;
-    UIWindow *window = UIApplication.sharedApplication.keyWindow;
+    UIWindow *window = activeKeyWindow();
     if (!window) return;
     __block UIView *pills = nil;
     SGForEachView(window, ^(UIView *view) {
