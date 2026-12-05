@@ -28,7 +28,7 @@ static UIView *switchIn(UIView *root, int depth) {
     %orig;
     UIView *videoSwitch = switchIn(((UIViewController *)self).viewIfLoaded, 0);
     if (!videoSwitch) return;
-    BOOL airPlayHides = SGAirPlayOutputActive() && ![[NSUserDefaults standardUserDefaults] boolForKey:SGKeyAirPlayShowVideoSwitch];
+    BOOL airPlayHides = SGAirPlayOutputActive() && !SGFlag(SGKeyAirPlayShowVideoSwitch, YES);
     if (!SGHidden(SGKeyHideVideoSwitch) && !airPlayHides) return;
     static BOOL logged;
     if (!logged) {
