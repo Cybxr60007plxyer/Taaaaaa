@@ -9,6 +9,7 @@
 // Spotify's stacks (AGENTS.md), and takes no touches and says nothing to VoiceOver.
 #import "Core/SGCore.h"
 #import "PlayerSettings.h"
+#import "Shared/AirPlay/AirPlay.h"
 
 static NSString *const kSwitchIdentifier = @"nowplaying-npv-musicvideos-switch";
 
@@ -27,6 +28,8 @@ static UIView *switchIn(UIView *root, int depth) {
     %orig;
     UIView *videoSwitch = switchIn(((UIViewController *)self).viewIfLoaded, 0);
     if (!videoSwitch) return;
+    BOOL airPlayHides = SGAirPlayOutputActive() && ![[NSUserDefaults standardUserDefaults] boolForKey:SGKeyAirPlayShowVideoSwitch];
+    if (!SGHidden(SGKeyHideVideoSwitch) && !airPlayHides) return;
     static BOOL logged;
     if (!logged) {
         logged = YES;
@@ -39,7 +42,7 @@ static UIView *switchIn(UIView *root, int depth) {
 %end
 
 %ctor {
-    if (!SGHidden(SGKeyHideVideoSwitch)) return;
+
     %init;
     SGRequireClasses(@[@"_TtC20NowPlaying_ModesImpl20FloatingElementsUnit"]);
 }
