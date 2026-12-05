@@ -577,12 +577,16 @@ static void sgr_presentFortniteEventPage(void) {
 }
 
 - (void)closePage {
+    [self.countdownTimer invalidate];
+    self.countdownTimer = nil;
     [self stopFortniteAudio];
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    [self.countdownTimer invalidate];
+    self.countdownTimer = nil;
     [self stopFortniteAudio];
 }
 
