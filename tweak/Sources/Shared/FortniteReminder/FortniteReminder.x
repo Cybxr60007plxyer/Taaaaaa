@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <UserNotifications/UserNotifications.h>
+#import <math.h>
 
 static NSString *const kSGRFortniteReminderID = @"SGRFortniteEventReminder";
 static NSString *const kSGRFortniteReminderBody = @"OUT OF TIME starts at 2:00 PM ET. Doors open at 1:20 PM ET. Attend for a chance to receive a Solid Gold outfit.";
