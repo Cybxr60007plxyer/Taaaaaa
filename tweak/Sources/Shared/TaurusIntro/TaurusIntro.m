@@ -488,7 +488,7 @@
     [self addSubview:self.brandLine];
 
     self.statusLabel = [[UILabel alloc] init];
-    self.statusLabel.text = @"PREPARING YOUR EXPERIENCE";
+    self.statusLabel.text = @"GETTING YOUR MUSIC READY";
     self.statusLabel.textAlignment = NSTextAlignmentCenter;
     self.statusLabel.textColor = [UIColor colorWithRed:0.68 green:0.77 blue:0.94 alpha:0.86];
     self.statusLabel.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightMedium];
@@ -496,7 +496,7 @@
     [self addSubview:self.statusLabel];
 
     self.statusDetailLabel = [[UILabel alloc] init];
-    self.statusDetailLabel.text = @"PERSONALIZED AUDIO  •  TAURUS CORE";
+    self.statusDetailLabel.text = @"MADE FOR YOUR MUSIC  •  TAURUS II";
     self.statusDetailLabel.textAlignment = NSTextAlignmentCenter;
     self.statusDetailLabel.textColor = [UIColor colorWithWhite:1 alpha:0.34];
     self.statusDetailLabel.font = [UIFont systemFontOfSize:8 weight:UIFontWeightMedium];
