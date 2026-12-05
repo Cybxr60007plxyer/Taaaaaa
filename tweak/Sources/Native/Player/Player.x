@@ -72,7 +72,7 @@ static void dumpNativePlayerLabels(UIView *view,
     if ([view isKindOfClass:UILabel.class]) {
         UILabel *label = (UILabel *)view;
         [output appendFormat:
-            @"\\nLABEL path=%@ id=%@ text=%@ accessibilityLabel=%@ frame=%@",
+            @"\nLABEL path=%@ id=%@ text=%@ accessibilityLabel=%@ frame=%@",
             path,
             label.accessibilityIdentifier.length ? label.accessibilityIdentifier : @"(none)",
             label.text ?: @"(nil)",
@@ -129,13 +129,13 @@ static void refreshNativePlayerInfo(void) {
     // Log again only when the label hierarchy or its displayed text changes.
     // This catches labels that Spotify creates after the first layout pass.
     NSMutableString *dump = [NSMutableString stringWithFormat:
-        @"NATIVE PLAYER INFO DIAGNOSTIC\\n"
-         "Track URI: %@\\n"
-         "Original/current track title: %@\\n"
-         "Original/current artist: %@\\n"
-         "Saved edit title: %@\\n"
-         "Saved edit artist: %@\\n"
-         "Information unit class: %@\\n"
+        @"NATIVE PLAYER INFO DIAGNOSTIC\n"
+         "Track URI: %@\n"
+         "Original/current track title: %@\n"
+         "Original/current artist: %@\n"
+         "Saved edit title: %@\n"
+         "Saved edit artist: %@\n"
+         "Information unit class: %@\n"
          "Host class: %@",
         uri,
         track.trackTitle ?: @"(nil)",
@@ -166,8 +166,8 @@ static void refreshNativePlayerInfo(void) {
     }
 
     [dump appendFormat:
-        @"\\nMatched title label: %@ text=%@ id=%@"
-         "\\nMatched artist label: %@ text=%@ id=%@",
+        @"\nMatched title label: %@ text=%@ id=%@"
+         "\nMatched artist label: %@ text=%@ id=%@",
         title ? NSStringFromClass(title.class) : @"(not found)",
         title.text ?: @"(nil)",
         title.accessibilityIdentifier ?: @"(none)",
