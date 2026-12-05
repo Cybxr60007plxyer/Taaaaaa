@@ -1,10 +1,76 @@
 #import <UIKit/UIKit.h>
 #import <UserNotifications/UserNotifications.h>
+#import <AVFoundation/AVFoundation.h>
 #import <math.h>
+#import <stdint.h>
+#import <string.h>
 
 static NSString *const kSGRFortniteReminderID = @"SGRFortniteEventReminder";
 static NSString *const kSGRFortniteReminderBody = @"OUT OF TIME starts at 2:00 PM ET. Doors open at 1:20 PM ET. Attend for a chance to receive a Solid Gold outfit.";
 static NSString *const kSGRFortniteTokenImageURL = @"https://www.fortnite-shop-token.com/_a/pirate-shop-token-cutout.4db01db915.png";
+
+static void sgr_writeLE16(uint8_t *bytes, uint16_t value) {
+    bytes[0] = (uint8_t)(value & 0xff);
+    bytes[1] = (uint8_t)((value >> 8) & 0xff);
+}
+
+static void sgr_writeLE32(uint8_t *bytes, uint32_t value) {
+    bytes[0] = (uint8_t)(value & 0xff);
+    bytes[1] = (uint8_t)((value >> 8) & 0xff);
+    bytes[2] = (uint8_t)((value >> 16) & 0xff);
+    bytes[3] = (uint8_t)((value >> 24) & 0xff);
+}
+
+// Original procedural audio: low cinematic ambience, opening impact, ticks and event stinger.
+static NSData *sgr_fortniteAudioData(NSUInteger kind) {
+    const uint32_t sampleRate = 22050;
+    const double duration = kind == 0 ? 8.0 : (kind == 1 ? 1.35 : (kind == 2 ? 0.10 : (kind == 3 ? 0.34 : 2.1)));
+    const uint32_t frames = (uint32_t)(sampleRate * duration);
+    NSMutableData *data = [NSMutableData dataWithLength:44 + frames * sizeof(int16_t)];
+    uint8_t *bytes = (uint8_t *)data.mutableBytes;
+    memcpy(bytes, "RIFF", 4);
+    sgr_writeLE32(bytes + 4, (uint32_t)(36 + frames * 2));
+    memcpy(bytes + 8, "WAVEfmt ", 8);
+    sgr_writeLE32(bytes + 16, 16);
+    sgr_writeLE16(bytes + 20, 1);
+    sgr_writeLE16(bytes + 22, 1);
+    sgr_writeLE32(bytes + 24, sampleRate);
+    sgr_writeLE32(bytes + 28, sampleRate * 2);
+    sgr_writeLE16(bytes + 32, 2);
+    sgr_writeLE16(bytes + 34, 16);
+    memcpy(bytes + 36, "data", 4);
+    sgr_writeLE32(bytes + 40, frames * 2);
+    int16_t *samples = (int16_t *)(bytes + 44);
+    for (uint32_t i = 0; i < frames; i++) {
+        double t = (double)i / sampleRate;
+        double envelope = 0.0;
+        double sample = 0.0;
+        if (kind == 0) {
+            double swell = 0.72 + 0.28 * sin(2.0 * M_PI * t / duration);
+            sample = (sin(2.0 * M_PI * 55.0 * t) * 0.34 + sin(2.0 * M_PI * 82.5 * t) * 0.23 +
+                      sin(2.0 * M_PI * 110.0 * t) * 0.15 + sin(2.0 * M_PI * 165.0 * t) * 0.08) * swell;
+            sample *= 0.22;
+        } else if (kind == 1) {
+            envelope = exp(-3.0 * t) * fmin(1.0, t * 22.0);
+            sample = (sin(2.0 * M_PI * (105.0 * t - 31.0 * t * t)) * 0.70 + sin(2.0 * M_PI * 52.0 * t) * 0.30) * envelope * 0.78;
+        } else if (kind == 2) {
+            envelope = exp(-48.0 * t);
+            sample = sin(2.0 * M_PI * 1450.0 * t) * envelope * 0.28;
+        } else if (kind == 3) {
+            envelope = exp(-7.0 * t);
+            sample = (sin(2.0 * M_PI * 440.0 * t) * 0.48 + sin(2.0 * M_PI * 660.0 * t) * 0.30) * envelope * 0.52;
+        } else {
+            envelope = exp(-2.25 * t);
+            double sub = sin(2.0 * M_PI * (48.0 * t - 5.0 * t * t));
+            double body = sin(2.0 * M_PI * 96.0 * t) * 0.28 + sin(2.0 * M_PI * 196.0 * t) * 0.12;
+            double shimmer = sin(2.0 * M_PI * 880.0 * t) * exp(-5.0 * t) * 0.13;
+            sample = (sub * 0.72 + body + shimmer) * envelope * 0.86;
+        }
+        sample = fmax(-0.98, fmin(0.98, sample));
+        samples[i] = (int16_t)(sample * 32767.0);
+    }
+    return data;
+}
 
 @class SGRFortniteEventViewController;
 
@@ -114,6 +180,12 @@ static void sgr_presentFortniteEventPage(void) {
 @property (nonatomic, strong) UILabel *doorsValue;
 @property (nonatomic, strong) UILabel *eventValue;
 @property (nonatomic, strong) NSTimer *countdownTimer;
+@property (nonatomic, strong) UIButton *soundButton;
+@property (nonatomic, strong) AVAudioPlayer *ambiencePlayer;
+@property (nonatomic, strong) AVAudioPlayer *effectPlayer;
+@property (nonatomic, assign) BOOL soundEnabled;
+@property (nonatomic, assign) BOOL eventSoundPlayed;
+@property (nonatomic, assign) NSInteger lastSoundCountdownSecond;
 @end
 
 @implementation SGRFortniteEventViewController
@@ -121,6 +193,8 @@ static void sgr_presentFortniteEventPage(void) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = [UIColor colorWithRed:0.025 green:0.035 blue:0.075 alpha:1];
+    self.soundEnabled = YES;
+    self.lastSoundCountdownSecond = NSIntegerMax;
 
     self.backdrop = [CAGradientLayer layer];
     self.backdrop.colors = @[
@@ -131,6 +205,16 @@ static void sgr_presentFortniteEventPage(void) {
     self.backdrop.startPoint = CGPointMake(0.08, 0);
     self.backdrop.endPoint = CGPointMake(0.92, 1);
     [self.view.layer insertSublayer:self.backdrop atIndex:0];
+
+    self.soundButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.soundButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.soundButton setTitle:@"♫ SOUND ON" forState:UIControlStateNormal];
+    self.soundButton.titleLabel.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
+    [self.soundButton setTitleColor:[UIColor colorWithWhite:1 alpha:0.88] forState:UIControlStateNormal];
+    self.soundButton.backgroundColor = [UIColor colorWithWhite:1 alpha:0.09];
+    self.soundButton.layer.cornerRadius = 17;
+    [self.soundButton addTarget:self action:@selector(toggleSound) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.soundButton];
 
     UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
     close.translatesAutoresizingMaskIntoConstraints = NO;
@@ -255,6 +339,10 @@ static void sgr_presentFortniteEventPage(void) {
     [stack addArrangedSubview:done];
 
     [NSLayoutConstraint activateConstraints:@[
+        [self.soundButton.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:9],
+        [self.soundButton.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:18],
+        [self.soundButton.widthAnchor constraintEqualToConstant:94],
+        [self.soundButton.heightAnchor constraintEqualToConstant:36],
         [close.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:9],
         [close.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-18],
         [close.widthAnchor constraintEqualToConstant:38],
@@ -361,6 +449,56 @@ static void sgr_presentFortniteEventPage(void) {
     self.backdrop.frame = self.view.bounds;
 }
 
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self startFortniteAudioWithIntro:YES];
+}
+
+- (void)startFortniteAudioWithIntro:(BOOL)playIntro {
+    if (!self.soundEnabled) return;
+    NSError *sessionError = nil;
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:&sessionError];
+    [[AVAudioSession sharedInstance] setActive:YES error:nil];
+    if (!self.ambiencePlayer || !self.ambiencePlayer.isPlaying) {
+        self.ambiencePlayer = [[AVAudioPlayer alloc] initWithData:sgr_fortniteAudioData(0) error:nil];
+        self.ambiencePlayer.numberOfLoops = -1;
+        self.ambiencePlayer.volume = 0.16;
+        [self.ambiencePlayer prepareToPlay];
+        [self.ambiencePlayer play];
+    }
+    if (playIntro) [self playFortniteEffect:1 volume:0.72];
+}
+
+- (void)playFortniteEffect:(NSUInteger)kind volume:(float)volume {
+    if (!self.soundEnabled) return;
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithData:sgr_fortniteAudioData(kind) error:nil];
+    if (!player) return;
+    self.effectPlayer = player;
+    player.volume = volume;
+    [player prepareToPlay];
+    [player play];
+}
+
+- (void)toggleSound {
+    self.soundEnabled = !self.soundEnabled;
+    [self.soundButton setTitle:(self.soundEnabled ? @"♫ SOUND ON" : @"♫ SOUND OFF") forState:UIControlStateNormal];
+    if (self.soundEnabled) {
+        [self startFortniteAudioWithIntro:NO];
+    } else {
+        [self.ambiencePlayer stop];
+        [self.effectPlayer stop];
+        self.ambiencePlayer = nil;
+        self.effectPlayer = nil;
+    }
+}
+
+- (void)stopFortniteAudio {
+    [self.ambiencePlayer stop];
+    [self.effectPlayer stop];
+    self.ambiencePlayer = nil;
+    self.effectPlayer = nil;
+}
+
 - (void)updateCountdown {
     NSCalendar *calendar = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
     calendar.timeZone = [NSTimeZone timeZoneWithName:@"America/New_York"];
@@ -374,12 +512,22 @@ static void sgr_presentFortniteEventPage(void) {
     NSDate *target = [calendar dateFromComponents:targetParts];
     NSInteger remaining = MAX(0, (NSInteger)ceil([target timeIntervalSinceNow]));
     if (remaining <= 0) {
+        if (!self.eventSoundPlayed) {
+            self.eventSoundPlayed = YES;
+            [self playFortniteEffect:4 volume:0.95];
+            [self.ambiencePlayer stop];
+        }
         self.countdownLabel.text = @"00:00:00";
         self.countdownCaption.text = @"THE LIVE EVENT IS STARTING";
         self.eventValue.text = @"STARTING NOW";
         [self.countdownTimer invalidate];
         self.countdownTimer = nil;
         return;
+    }
+    if (remaining <= 60 && remaining != self.lastSoundCountdownSecond) {
+        self.lastSoundCountdownSecond = remaining;
+        if (remaining <= 10) [self playFortniteEffect:3 volume:0.62];
+        else [self playFortniteEffect:2 volume:0.24];
     }
     NSInteger hours = remaining / 3600;
     NSInteger minutes = (remaining % 3600) / 60;
@@ -388,11 +536,19 @@ static void sgr_presentFortniteEventPage(void) {
 }
 
 - (void)closePage {
+    [self stopFortniteAudio];
     [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [self stopFortniteAudio];
 }
 
 - (void)dealloc {
     [self.countdownTimer invalidate];
+    [self.ambiencePlayer stop];
+    [self.effectPlayer stop];
 }
 
 @end
