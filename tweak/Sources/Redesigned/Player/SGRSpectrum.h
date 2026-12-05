@@ -9,6 +9,7 @@
 // thread only, one thread at a time: it allocates nothing and takes no lock. SGRSpectrumRead from any thread.
 // What it reads can mix two analyses, a band from each, which nothing drawn can show.
 #import <stdint.h>
+#include <stdbool.h>
 #import <AudioToolbox/AudioToolbox.h>
 
 enum { SGRSpectrumBands = 24 };
