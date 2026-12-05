@@ -424,7 +424,7 @@ static void watchSlider(UIView *host) {
         objc_setAssociatedObject(host, &kSeekTapKey, tap, OBJC_ASSOCIATION_ASSIGN);
     }
     tap.slider = slider;
-    slider.minimumTrackTintColor = UIColor.whiteColor;
+    slider.minimumTrackTintColor = SGAppearanceModeStored() == SGAppearanceModeAppleMusic ? [UIColor colorWithRed:0.98 green:0.14 blue:0.24 alpha:1] : UIColor.whiteColor;
     slider.maximumTrackTintColor = [UIColor colorWithWhite:1 alpha:0.24];
     slider.thumbTintColor = UIColor.clearColor;
 }
@@ -444,7 +444,7 @@ static const CGFloat kSeekTrackRest = 7, kSeekTrackHeld = 18;
 - (void)didMoveToWindow {
     %orig;
     UISlider *slider = (UISlider *)self;
-    slider.minimumTrackTintColor = UIColor.whiteColor;
+    slider.minimumTrackTintColor = SGAppearanceModeStored() == SGAppearanceModeAppleMusic ? [UIColor colorWithRed:0.98 green:0.14 blue:0.24 alpha:1] : UIColor.whiteColor;
     slider.maximumTrackTintColor = [UIColor colorWithWhite:1 alpha:0.24];
     slider.thumbTintColor = slider.isTracking ? UIColor.whiteColor : UIColor.clearColor;
 }
@@ -452,7 +452,7 @@ static const CGFloat kSeekTrackRest = 7, kSeekTrackHeld = 18;
     BOOL began = %orig;
     if (began) {
         UISlider *slider = (UISlider *)self;
-        slider.minimumTrackTintColor = UIColor.whiteColor;
+        slider.minimumTrackTintColor = SGAppearanceModeStored() == SGAppearanceModeAppleMusic ? [UIColor colorWithRed:0.98 green:0.14 blue:0.24 alpha:1] : UIColor.whiteColor;
         slider.maximumTrackTintColor = [UIColor colorWithWhite:1 alpha:0.24];
         slider.thumbTintColor = UIColor.whiteColor;
         [slider setNeedsLayout];

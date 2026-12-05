@@ -79,14 +79,15 @@ static void styleFilterPillView(UIView *pill) {
     pill.layer.borderWidth = appleMusic && !selected ? 0.75 : 0;
     pill.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.24].CGColor;
 
-    UIColor *labelColor = selected ? UIColor.whiteColor : SGRPrimary();
+    UIColor *selectedLabelColor = appleMusic ? UIColor.whiteColor : UIColor.blackColor;
+    UIColor *labelColor = selected ? selectedLabelColor : SGRPrimary();
     SGForEachView(pill, ^(UIView *sub) {
         if ([sub isKindOfClass:UILabel.class]) {
             ((UILabel *)sub).textColor = labelColor;
         } else if ([sub isKindOfClass:UIButton.class]) {
             UIButton *btn = (UIButton *)sub;
             [btn setTitleColor:labelColor forState:UIControlStateNormal];
-            [btn setTitleColor:UIColor.blackColor forState:UIControlStateSelected];
+            [btn setTitleColor:selectedLabelColor forState:UIControlStateSelected];
         }
     });
 }
