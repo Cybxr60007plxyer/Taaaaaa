@@ -301,24 +301,23 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
 
     SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
 
-    // Spotify can rebuild the Encore icon after the parent controller lays out.
-    // Watch the actual button so each later layout re-suppresses newly-created art.
-    if (![objc_getAssociatedObject(button, &kToggleLayoutKey) boolValue]) {
-        objc_setAssociatedObject(button, &kToggleLayoutKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        __weak SGRGlyphView *weakGlyph = glyph;
-        BOOL watching = SGRObserveLayout(button, ^(UIView *laidOut) {
-            SGRGlyphView *currentGlyph = weakGlyph;
-            if (currentGlyph) suppressToggleArtwork(laidOut, currentGlyph);
-        });
-        if (!watching) SGLog(@"apple music controls: could not observe %@ layout; persistent glyph suppression remains active", identifier);
-    }
-
+    // The UIButton layout hook below re-suppresses any artwork Spotify recreates.
+    objc_setAssociatedObject(button, &kToggleLayoutKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     suppressToggleArtwork(button, glyph);
 
     // Keep Spotify's button itself untouched so shuffle/repeat still work normally.
     glyph.tintColor = appleMusicControlSelected(button) ? (SGRAccentColor() ?: SGRPrimary()) : SGRSecondary();
     keepOnTop(glyph, button);
 }
+
+%hook UIButton
+- (void)layoutSubviews {
+    %orig;
+    if (![objc_getAssociatedObject(self, &kToggleLayoutKey) boolValue]) return;
+    SGRGlyphView *glyph = objc_getAssociatedObject(self, &kGlyphKey);
+    suppressToggleArtwork((UIView *)self, glyph);
+}
+%end
 
 static UIView *appleMusicArrangedView(UIView *view, UIView *host) {
     for (UIView *v = view; v && v != host; v = v.superview) {
