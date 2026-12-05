@@ -1,6 +1,7 @@
 #import "NOVA.h"
 #import "Settings/SGModPage.h"
 #import <AVFoundation/AVFoundation.h>
+#include <string.h>
 
 static NSString * const SGNOVAVoiceEnabledKey = @"spotifyglass.nova.voice.enabled";
 static NSString * const SGNOVAModelFilename = @"LFM2.5-1.2B-Instruct-Q4_K_M.gguf";
@@ -146,7 +147,8 @@ void SGNOVAStartSetup(void) {
         SGNOVADownloader().session = [NSURLSession sessionWithConfiguration:configuration
                                                                     delegate:SGNOVADownloader()
                                                                delegateQueue:nil];
-        [SGNOVADownloader().session downloadTaskWithURL:url].resume;
+        NSURLSessionDownloadTask *task = [SGNOVADownloader().session downloadTaskWithURL:url];
+        [task resume];
     });
 }
 
