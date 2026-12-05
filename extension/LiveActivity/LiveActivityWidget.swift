@@ -493,7 +493,7 @@ private struct SGLyricsHomeWidget: Widget {
             SGLyricsHomeView(entry: entry)
         }
         .configurationDisplayName("Taurus Lyrics")
-        .description("See the current and upcoming lyric lines outside Spotify.")
+        .description("See a periodically refreshed snapshot of the latest lyrics published by Taurus.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
