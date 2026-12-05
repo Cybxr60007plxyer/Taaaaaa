@@ -29,6 +29,7 @@
 #import <unistd.h>
 #import <zlib.h>
 #import <CommonCrypto/CommonDigest.h>
+#import <AudioToolbox/AudioToolbox.h>
 
 #import "Core/SGCore.h"
 #import "SGLosslessStore.h"
@@ -378,6 +379,18 @@ static NSData *slInflate(NSData *packed) {
     }
     inflateEnd(&stream);
     return out;
+}
+
+static BOOL slIsPlayableLosslessFile(NSString *path) {
+    ExtAudioFileRef file = NULL;
+    if (ExtAudioFileOpenURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], &file) != noErr || !file) return NO;
+    AudioStreamBasicDescription format = {0};
+    UInt32 size = sizeof(format);
+    OSStatus status = ExtAudioFileGetProperty(file, kExtAudioFileProperty_FileDataFormat, &size, &format);
+    ExtAudioFileDispose(file);
+    return status == noErr
+        && (format.mFormatID == kAudioFormatFLAC || format.mFormatID == kAudioFormatAppleLossless)
+        && format.mChannelsPerFrame == 2;
 }
 
 #pragma mark - sockets
@@ -1119,9 +1132,13 @@ static NSTimeInterval slNow(void) {
                                 candidate.username];
             [self report:SLProgressQueued fraction:0 source:source];
             NSString *error = [session download:candidate to:destination source:source];
-            if (!error) {
+            if (!error && slIsPlayableLosslessFile(destination)) {
                 self.result = [NSURL fileURLWithPath:destination];
                 break;
+            }
+            if (!error) {
+                [[NSFileManager defaultManager] removeItemAtPath:destination error:NULL];
+                error = @"The peer file is not decodable stereo FLAC or ALAC.";
             }
             SGLog(@"lossless: %@ at %@ failed (%@), trying the next peer", candidate.path, candidate.username, error);
             lastReason = error;
