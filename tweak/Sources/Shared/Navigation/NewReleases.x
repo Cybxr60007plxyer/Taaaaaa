@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Core/SGHomeKeys.h"
 #import "Shared/Navigation/Links.h"
 #import "NewReleases.h"
 
@@ -84,10 +85,10 @@ void SGOpenNewReleasesTab(void) {
     sg_newReleasesPhase = 1;
     NSUInteger generation = ++sg_newReleasesGeneration;
     NSURL *home = [NSURL URLWithString:@"spotify:home"];
-    SGRHomeRevealFilterPills(YES);
+    [[NSNotificationCenter defaultCenter] postNotificationName:SGHomeRevealFilterPillsNotification object:@YES];
     if (!SGOpenSpotifyURI(home)) {
         sg_newReleasesPhase = 0;
-        SGRHomeRevealFilterPills(NO);
+        [[NSNotificationCenter defaultCenter] postNotificationName:SGHomeRevealFilterPillsNotification object:@NO];
         SGLog(@"new releases: Spotify Home could not be opened");
         return;
     }
@@ -95,7 +96,7 @@ void SGOpenNewReleasesTab(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (sg_newReleasesGeneration == generation && sg_newReleasesPhase) {
             sg_newReleasesPhase = 0;
-            SGRHomeRevealFilterPills(NO);
+            [[NSNotificationCenter defaultCenter] postNotificationName:SGHomeRevealFilterPillsNotification object:@NO];
             SGLog(@"new releases: filter navigation timed out; left Spotify on Home");
         }
     });
