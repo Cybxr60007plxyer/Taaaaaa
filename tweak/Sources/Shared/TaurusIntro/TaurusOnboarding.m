@@ -294,6 +294,7 @@ static NSString * const kTaurusOnboardingCompleted =
                          blue:0.13
                         alpha:0.92];
 
+    featureCard.userInteractionEnabled = YES;
     featureCard.layer.cornerRadius = 19;
     featureCard.layer.borderWidth = 1;
     featureCard.layer.borderColor =
@@ -301,6 +302,8 @@ static NSString * const kTaurusOnboardingCompleted =
 
     featureCard.translatesAutoresizingMaskIntoConstraints = NO;
     [featureCard.heightAnchor constraintGreaterThanOrEqualToConstant:155].active = YES;
+    [featureCard addGestureRecognizer:[[UITapGestureRecognizer alloc]
+        initWithTarget:self action:@selector(openTaurusSettings)]];
 
     UIStackView *cardStack = [[UIStackView alloc] init];
     cardStack.axis = UILayoutConstraintAxisHorizontal;
@@ -353,7 +356,7 @@ static NSString * const kTaurusOnboardingCompleted =
                       color:UIColor.whiteColor];
 
     self.cardDescription =
-        [self labelWithText:@"Your control center for every Taurus feature."
+        [self labelWithText:@"Tap this card to open your Taurus control center."
                        size:13
                      weight:UIFontWeightRegular
                       color:[UIColor colorWithWhite:0.68 alpha:1]];
@@ -447,7 +450,7 @@ static NSString * const kTaurusOnboardingCompleted =
             @"cardTitle": @"Find Taurus Settings",
             @"cardDescription": @"Your control center for every Taurus feature.",
             @"symbol": @"slider.horizontal.3",
-            @"button": @"OPEN TAURUS SETTINGS"
+            @"button": @"CONTINUE"
         },
         @{
             @"eyebrow": @"MAKE IT YOURS",
@@ -505,14 +508,12 @@ static NSString * const kTaurusOnboardingCompleted =
 
 #pragma mark - Actions
 
-- (void)primaryTapped {
-    if (self.currentStep == 0) {
-        // Use Taurus's actual settings navigation function.
-        [self finishTutorial];
-        SGOpenModSettings(self);
-        return;
-    }
+- (void)openTaurusSettings {
+    [self finishTutorial];
+    SGOpenModSettings(self);
+}
 
+- (void)primaryTapped {
     if (self.currentStep < 2) {
         self.currentStep++;
         [self updateStep];
