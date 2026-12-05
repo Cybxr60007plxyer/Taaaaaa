@@ -493,7 +493,7 @@ private struct SGLyricsHomeWidget: Widget {
             SGLyricsHomeView(entry: entry)
         }
         .configurationDisplayName("Taurus Lyrics")
-        .description("See a periodically refreshed snapshot of the latest lyrics published by Taurus.")
+        .description("Requires Taurus Live Activity to be enabled; shows a periodically refreshed lyric snapshot.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
