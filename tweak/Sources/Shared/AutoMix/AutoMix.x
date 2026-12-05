@@ -258,7 +258,7 @@ static id sgPrepareContext(id context) {
 
 static id sgPrepareRequest(id request, BOOL nested) {
     id copied = SGAutoMixCopyRequest(request, nested);
-    if (!copied || !SGAutoMixEnabled()) return copied;
+    if (!copied || (!SGAutoMixEnabled() && !SGAutoMixAvoidRepeatsEnabled())) return copied;
     id filtered = sgFilterPayload(copied);
     return filtered ?: copied;
 }
@@ -298,7 +298,7 @@ static void sgEmitMixTelemetry(SPTPlayerState *state) {
         }
     });
 
-    if (contextChanged) {
+    if (contextChanged && SGAutoMixEnabled()) {
         SGAutoMixApplyCurrentPlayback();
     }
 
