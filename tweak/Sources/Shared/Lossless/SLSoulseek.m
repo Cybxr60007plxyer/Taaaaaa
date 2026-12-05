@@ -34,6 +34,7 @@
 #import "SGLosslessStore.h"
 #import "SLSoulseek.h"
 #import "SLSoulseekAccountPage.h"
+#import "Shared/Lossless/SGLossless.h"
 
 static const NSInteger kMaxCandidates = 6;                  // best files first, tried in turn
 static const NSTimeInterval kSearchSeconds = 14;            // results keep arriving this long
@@ -1153,7 +1154,10 @@ NSOperation *SLDownloadLossless(NSString *title, NSString *artist, double durati
         NSURL *result = finishedOperation.result;
         NSString *failure = finishedOperation.failure;
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (result) [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"spotifyglass.lossless"];
+            if (result) {
+                [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"spotifyglass.lossless"];
+                SGLosslessEnable();
+            }
             if (completion) completion(result, failure);
         });
     };

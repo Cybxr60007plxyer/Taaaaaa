@@ -96,13 +96,23 @@ static const double kRetrySeconds = 2;
 }
 @end
 
-%ctor {
-    if (!SGHidden(SGKeyLossless)) return;
+static SGLosslessCoordinator *sg_losslessCoordinator;
+static NSTimer *sg_losslessTimer;
+static BOOL sg_losslessEnabled;
+
+void SGLosslessEnable(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        static SGLosslessCoordinator *coordinator;
-        coordinator = [SGLosslessCoordinator new];
-        SGAddPlayerStateObserver(coordinator);
+        if (sg_losslessEnabled) return;
+        sg_losslessEnabled = YES;
+        sg_losslessCoordinator = [SGLosslessCoordinator new];
+        SGAddPlayerStateObserver(sg_losslessCoordinator);
         // Position reports are not change callbacks, and a seek or resume shows only in the source's epoch.
-        [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) { [coordinator tick]; }];
+        sg_losslessTimer = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
+            [sg_losslessCoordinator tick];
+        }];
     });
+}
+
+%ctor {
+    if (SGHidden(SGKeyLossless)) SGLosslessEnable();
 }
