@@ -541,7 +541,8 @@ static const CGFloat kSeekTrackRest = 7, kSeekTrackHeld = 18;
     sg_controlsWatcher = [SGRPlayerControlsWatcher new];
     SGAddPlayerStateObserver(sg_controlsWatcher);
     SGRequireClasses(@[
-        @"_TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit",\r\n        @"_TtC20NowPlaying_ModesImpl23InformationElementsUnit",
+        @"_TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit",
+        @"_TtC20NowPlaying_ModesImpl23InformationElementsUnit",
         @"_TtC20NowPlaying_ModesImpl19DurationElementUnit",
         @"_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView",
         @"SPTEncoreIconView",
