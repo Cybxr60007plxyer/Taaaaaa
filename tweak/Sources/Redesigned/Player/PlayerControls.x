@@ -303,25 +303,18 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
     if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
 
     // The identified Spotify control can be a Swift class that SGRObserveLayout
-    // deliberately will not subclass. Observe the nearest eligible ancestor
-    // instead, then re-find both controls after each completed layout pass.
+    // deliberately will not subclass. Observe this player host instead, without
+    // borrowing an ancestor that may already have another feature's layout observer.
     if (![objc_getAssociatedObject(host, &kToggleHostObserverKey) boolValue]) {
         objc_setAssociatedObject(host, &kToggleHostObserverKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         __weak UIView *weakHost = host;
-        BOOL observed = NO;
-        for (UIView *candidate = host; candidate; candidate = candidate.superview) {
-            if (SGRObserveLayout(candidate, ^(UIView *laidOut) {
-                UIView *currentHost = weakHost;
-                if (!currentHost) return;
-                appleMusicToggleGlyph(currentHost, @"Components.UI.ShuffleButton", &kShuffleKey, @"shuffle");
-                appleMusicToggleGlyph(currentHost, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
-            })) {
-                observed = YES;
-                break;
-            }
-        }
-        if (!observed) {
-            SGLog(@"apple music controls: no eligible ancestor layout observer; controller layout callbacks will continue refreshing toggle artwork");
+        if (!SGRObserveLayout(host, ^(UIView *laidOut) {
+            UIView *currentHost = weakHost;
+            if (!currentHost) return;
+            appleMusicToggleGlyph(currentHost, @"Components.UI.ShuffleButton", &kShuffleKey, @"shuffle");
+            appleMusicToggleGlyph(currentHost, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
+        })) {
+            SGLog(@"apple music controls: player host layout cannot be observed; controller layout callbacks will continue refreshing toggle artwork");
         }
     }
 
