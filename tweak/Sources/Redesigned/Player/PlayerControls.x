@@ -273,16 +273,23 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
     if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
     UIView *button = SGRFindByIdentifier(host, identifier, key);
     if (!button) return;
-    static Class icon;
+    static Class icon, lottie;
     if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
+    if (!lottie) lottie = NSClassFromString(@"Lottie.LottieAnimationView");
     SGForEachView(button, ^(UIView *view) {
         if (view == button || [view isKindOfClass:SGRGlyphView.class]) return;
-        // Spotify's original glyph can be either an Encore icon or a UIImageView.
-        // Hide both so the replacement never appears alongside the native control.
-        if ([view isKindOfClass:UIImageView.class] || (icon && [view isKindOfClass:icon])) SGRPlayerVanish(view);
+        BOOL nativeGlyph = [view isKindOfClass:UIImageView.class] || (icon && [view isKindOfClass:icon]);
+        BOOL nativeAnimation = (lottie && [view isKindOfClass:lottie]) || [NSStringFromClass(view.class) containsString:@"LottieAnimationView"];
+        if (nativeGlyph || nativeAnimation) {
+            view.alpha = 0;
+            view.hidden = YES;
+            view.userInteractionEnabled = NO;
+            view.accessibilityElementsHidden = YES;
+        }
     });
     SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
-    glyph.tintColor = SGRSecondary();
+    // Apple Music marks enabled shuffle/repeat in its accent; inactive controls stay secondary.
+    glyph.tintColor = button.isSelected ? (SGRAccentColor() ?: SGRPrimary()) : SGRSecondary();
     keepOnTop(glyph, button);
 }
 
