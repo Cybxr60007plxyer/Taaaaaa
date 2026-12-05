@@ -20,10 +20,11 @@ NSString *SGNOVASummary(void) {
 }
 
 UIViewController *SGNOVAPage(void) {
+    SGNOVAEngineInitialize();
     SGModRow *engine = SGStatRow(@"AI brain", ^NSString *{
-        return @"Not connected yet";
+        return SGNOVAEngineIsReady() ? @"Engine linked · model not loaded" : @"Engine unavailable";
     });
-    engine.subtitle = @"The iPhone model still needs an inference engine inside Taurus";
+    engine.subtitle = @"The local inference engine is linked. Automatic model download and generation are next";
     engine.symbol = @"cpu";
 
     SGModRow *voice = SGOptionRow(@"Spoken DJ voice", @"Allow NOVA to speak generated DJ lines aloud", SGNOVAVoiceEnabledKey);
