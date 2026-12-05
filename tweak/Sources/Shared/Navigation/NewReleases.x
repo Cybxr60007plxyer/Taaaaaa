@@ -1,6 +1,5 @@
 #import "Core/SGCore.h"
 #import "Shared/Navigation/Links.h"
-#import "Redesigned/Home/Home.h"
 #import "NewReleases.h"
 
 static NSInteger sg_newReleasesPhase;
@@ -44,7 +43,7 @@ static UIControl *findControl(UIView *root, NSString *title, BOOL requireVisible
 }
 
 static void revealHomePills(UIView *scroll) {
-    SGRHomeRevealFilterPills(YES);
+    [[NSNotificationCenter defaultCenter] postNotificationName:SGHomeRevealFilterPillsNotification object:@YES];
     for (UIView *view = scroll; view; view = view.superview) {
         view.hidden = NO;
         view.alpha = 1;
@@ -76,7 +75,7 @@ static void advanceNewReleases(UIWindow *window) {
     UIControl *following = findControl(window, @"Following", YES);
     if (!following) return;
     sg_newReleasesPhase = 0;
-    SGRHomeRevealFilterPills(NO);
+    [[NSNotificationCenter defaultCenter] postNotificationName:SGHomeRevealFilterPillsNotification object:@NO];
     SGLog(@"new releases: selecting Music Following feed");
     [following sendActionsForControlEvents:UIControlEventTouchUpInside];
 }

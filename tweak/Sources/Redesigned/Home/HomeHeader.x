@@ -23,7 +23,7 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Navbar/Navbar.h"
-#import "Native/Home/Home.h"
+#import "Core/SGHomeKeys.h"
 #import "Home.h"
 
 // Tries at finding the tab's name before settling for the English one: a miss walks the window.
@@ -302,6 +302,9 @@ static void layoutHeader(UIViewController *page) {
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
+    [[NSNotificationCenter defaultCenter] addObserverForName:SGHomeRevealFilterPillsNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+        SGRHomeRevealFilterPills([note.object boolValue]);
+    }];
     SGRequireClasses(@[
         @"_TtC19Home_FunkisPageImpl20FunkisViewController",
         @"_TtC16Home_CarouselKit29TouchCancellingCollectionView",
