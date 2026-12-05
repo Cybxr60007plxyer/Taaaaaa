@@ -1,6 +1,8 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/AudioEffects/AudioEffects.h"
+#import "Shared/Audio/SGAudioPipeline.h"
+#import <stdatomic.h>
 #import "Shared/Player/PlayerEvents.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SpeedPitch.h"
@@ -517,4 +519,46 @@ void SGRPlayerVisualiserUpdate(void) {
         BOOL blurred = SGRPlayerLyricsOpen() && SGRPlayerMotionLyricsBlurEnabled();
         if (blurred != sg_view.blurred) [sg_view setBlurred:blurred animated:sg_view.window != nil];
     }
+}
+#pragma mark - audio output
+
+static AudioStreamBasicDescription sg_visualizerOutputFormat;
+static atomic_bool sg_visualizerOutputFormatValid;
+
+static void SGRVisualizerPrepareOutput(AudioUnit output) {
+    AudioStreamBasicDescription format = {0};
+    UInt32 size = sizeof(format);
+    bool valid = AudioUnitGetProperty(output, kAudioUnitProperty_StreamFormat,
+        kAudioUnitScope_Input, 0, &format, &size) == noErr &&
+        format.mFormatID == kAudioFormatLinearPCM &&
+        (format.mFormatFlags & kAudioFormatFlagIsFloat) &&
+        format.mBitsPerChannel == 32 &&
+        format.mChannelsPerFrame >= 1 && format.mChannelsPerFrame <= 2 &&
+        format.mSampleRate > 0;
+    if (valid) {
+        sg_visualizerOutputFormat = format;
+        atomic_store_explicit(&sg_visualizerOutputFormatValid, true, memory_order_release);
+        SGRSpectrumPrepare();
+    } else {
+        atomic_store_explicit(&sg_visualizerOutputFormatValid, false, memory_order_release);
+    }
+}
+
+static OSStatus SGRVisualizerRenderedOutput(void *context, AudioUnitRenderActionFlags *flags,
+    const AudioTimeStamp *time, UInt32 bus, UInt32 frames, AudioBufferList *data) {
+    if (!flags || !data || !frames || bus != 0 ||
+        !(*flags & kAudioUnitRenderAction_PostRender) ||
+        (*flags & kAudioUnitRenderAction_PostRenderError) ||
+        !atomic_load_explicit(&sg_visualizerOutputFormatValid, memory_order_acquire)) return noErr;
+    SGRSpectrumFeedAudioBufferList(data, frames, &sg_visualizerOutputFormat);
+    return noErr;
+}
+
+__attribute__((constructor))
+static void SGRInstallVisualizerAudio(void) {
+    static const SGAudioProcessor processor = {
+        SGRVisualizerPrepareOutput,
+        SGRVisualizerRenderedOutput
+    };
+    SGAudioPipelineRegister(SGAudioStageVisualizer, &processor);
 }
