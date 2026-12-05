@@ -25,7 +25,7 @@ static void sgr_writeLE32(uint8_t *bytes, uint32_t value) {
 // Original synthesized live-event score, opening impact, countdown ticks and finale stinger.
 static NSData *sgr_fortniteAudioData(NSUInteger kind) {
     const uint32_t sampleRate = 22050;
-    const double duration = kind == 0 ? 16.0 : (kind == 1 ? 1.35 : (kind == 2 ? 0.10 : (kind == 3 ? 0.34 : 2.1)));
+    const double duration = kind == 0 ? 48.0 : (kind == 1 ? 1.35 : (kind == 2 ? 0.10 : (kind == 3 ? 0.34 : 2.1)));
     const uint32_t frames = (uint32_t)(sampleRate * duration);
     NSMutableData *data = [NSMutableData dataWithLength:44 + frames * sizeof(int16_t)];
     uint8_t *bytes = (uint8_t *)data.mutableBytes;
@@ -47,52 +47,91 @@ static NSData *sgr_fortniteAudioData(NSUInteger kind) {
         double envelope = 0.0;
         double sample = 0.0;
         if (kind == 0) {
-            // Original 8-bar cinematic electronic event theme in C minor.
-            // 120 BPM, four-chord progression, arpeggiated lead, bass and synthetic drums.
+            // Original 48-second OG-inspired live-event score, arranged in three rising acts.
+            // 120 BPM, C minor progression, evolving pads, arpeggio, bass, drums and finale.
             const double beat = 0.5;
             const int chordRoots[4] = {48, 44, 39, 46}; // Cm, Ab, Eb, Bb
             const int chordIntervals[4] = {0, 3, 7, 10};
-            const int melody[16] = {72, 79, 75, 82, 79, 75, 72, 70, 72, 75, 79, 84, 82, 79, 75, 72};
+            const int melody[32] = {
+                72, 79, 75, 82, 79, 75, 72, 70,
+                72, 75, 79, 84, 82, 79, 75, 72,
+                75, 82, 79, 87, 84, 82, 79, 75,
+                72, 79, 84, 87, 84, 82, 79, 75
+            };
             double beatPosition = t / beat;
             int beatIndex = (int)floor(beatPosition);
             int barIndex = ((int)floor(t / 2.0)) % 8;
             int chordIndex = (barIndex / 2) % 4;
             double beatPhase = beatPosition - floor(beatPosition);
+            double act = t < 16.0 ? 0.0 : (t < 32.0 ? 1.0 : 2.0);
+            double actProgress = fmod(t, 16.0) / 16.0;
+            double fadeIn = fmin(1.0, t / 2.5);
+            double fadeOut = fmin(1.0, (duration - t) / 1.8);
             double chord = 0.0;
             for (int n = 0; n < 4; n++) {
                 double midi = chordRoots[chordIndex] + chordIntervals[n] + (n == 3 ? 12 : 0);
                 double hz = 440.0 * pow(2.0, (midi - 69.0) / 12.0);
-                double voice = sin(2.0 * M_PI * hz * t) + 0.22 * sin(2.0 * M_PI * hz * 2.003 * t);
-                chord += voice * (n == 0 ? 0.12 : 0.075);
+                double vibrato = 1.0 + 0.0025 * sin(2.0 * M_PI * 5.0 * t);
+                double voice = sin(2.0 * M_PI * hz * vibrato * t)
+                    + 0.20 * sin(2.0 * M_PI * hz * 2.003 * t);
+                chord += voice * (n == 0 ? 0.105 : 0.068);
             }
-            int melodyIndex = ((int)floor(beatPosition * 2.0)) % 16;
+            double padPulse = 0.82 + 0.18 * sin(2.0 * M_PI * 0.125 * t);
+            double pad = chord * padPulse * (act == 0.0 ? 0.70 : 0.92);
+            int melodyIndex = ((int)floor(beatPosition * 2.0)) % 32;
             double melodyPhase = fmod(beatPosition * 2.0, 1.0);
             double melodyHz = 440.0 * pow(2.0, (melody[melodyIndex] - 69.0) / 12.0);
-            double melodyEnvelope = (1.0 - exp(-melodyPhase * 35.0)) * exp(-melodyPhase * 2.8);
-            double lead = (sin(2.0 * M_PI * melodyHz * t) +
-                           0.28 * sin(2.0 * M_PI * melodyHz * 2.0 * t) +
-                           0.10 * sin(2.0 * M_PI * melodyHz * 3.0 * t)) * melodyEnvelope * 0.24;
+            double melodyEnvelope = (1.0 - exp(-melodyPhase * 35.0)) * exp(-melodyPhase * 2.4);
+            double lead = (sin(2.0 * M_PI * melodyHz * t)
+                + 0.32 * sin(2.0 * M_PI * melodyHz * 2.0 * t)
+                + 0.12 * sin(2.0 * M_PI * melodyHz * 3.0 * t))
+                * melodyEnvelope * (act == 0.0 ? 0.15 : (act == 1.0 ? 0.22 : 0.29));
+            double arp = 0.0;
+            const int arpSteps[4] = {0, 7, 12, 7};
+            int arpIndex = ((int)floor(beatPosition * 2.0)) % 4;
+            double arpMidi = chordRoots[chordIndex] + 24 + arpSteps[arpIndex];
+            double arpHz = 440.0 * pow(2.0, (arpMidi - 69.0) / 12.0);
+            double arpPhase = fmod(beatPosition * 2.0, 1.0);
+            double arpEnvelope = exp(-arpPhase * 5.0);
+            arp = (sin(2.0 * M_PI * arpHz * t) + 0.22 * sin(2.0 * M_PI * arpHz * 2.0 * t))
+                * arpEnvelope * (act == 0.0 ? 0.045 : (act == 1.0 ? 0.075 : 0.095));
             double bassHz = 440.0 * pow(2.0, (chordRoots[chordIndex] - 69.0) / 12.0);
             double bassEnvelope = 0.72 + 0.28 * sin(2.0 * M_PI * beatPhase);
-            double bass = (sin(2.0 * M_PI * bassHz * 0.5 * t) +
-                           0.20 * sin(2.0 * M_PI * bassHz * t)) * bassEnvelope * 0.22;
+            double bass = (sin(2.0 * M_PI * bassHz * 0.5 * t)
+                + 0.24 * sin(2.0 * M_PI * bassHz * t))
+                * bassEnvelope * (act == 0.0 ? 0.13 : 0.23);
             double kickPhase = fmod(t, beat);
             double kickEnvelope = exp(-kickPhase * 18.0);
-            double kick = sin(2.0 * M_PI * (72.0 - 38.0 * kickPhase) * kickPhase) * kickEnvelope * 0.42;
+            double kick = sin(2.0 * M_PI * (78.0 - 42.0 * kickPhase) * kickPhase)
+                * kickEnvelope * (act == 0.0 ? 0.12 : (act == 1.0 ? 0.28 : 0.40));
             double barBeat = fmod(beatPosition, 4.0);
             double snarePhase = fmod(t, beat * 2.0);
             double snareEnvelope = exp(-snarePhase * 24.0);
-            double noise = sin(2.0 * M_PI * 1733.0 * t) * 0.45 +
-                           sin(2.0 * M_PI * 2311.0 * t) * 0.30 +
-                           sin(2.0 * M_PI * 3191.0 * t) * 0.25;
-            double snare = (barBeat > 1.0 && barBeat < 1.08 || barBeat > 3.0 && barBeat < 3.08)
-                ? noise * snareEnvelope * 0.22 : 0.0;
+            double noise = sin(2.0 * M_PI * 1733.0 * t) * 0.45
+                + sin(2.0 * M_PI * 2311.0 * t) * 0.30
+                + sin(2.0 * M_PI * 3191.0 * t) * 0.25;
+            double snare = (act > 0.0 && (barBeat > 1.0 && barBeat < 1.08
+                || barBeat > 3.0 && barBeat < 3.08))
+                ? noise * snareEnvelope * (act == 1.0 ? 0.12 : 0.23) : 0.0;
             double hatPhase = fmod(t, beat * 0.5);
             double hatEnvelope = exp(-hatPhase * 75.0);
-            double hat = (sin(2.0 * M_PI * 6200.0 * t) * 0.55 +
-                          sin(2.0 * M_PI * 8100.0 * t) * 0.45) * hatEnvelope * 0.055;
-            double build = 0.82 + 0.18 * (t / duration);
-            sample = (chord + lead + bass + kick + snare + hat) * build * 0.72;
+            double hat = (sin(2.0 * M_PI * 6200.0 * t) * 0.55
+                + sin(2.0 * M_PI * 8100.0 * t) * 0.45)
+                * hatEnvelope * (act == 0.0 ? 0.018 : (act == 1.0 ? 0.045 : 0.065));
+            double riserHz = 280.0 + 1500.0 * (t / duration);
+            double riser = sin(2.0 * M_PI * riserHz * t)
+                * (0.018 + 0.065 * (t / duration)) * (0.5 + 0.5 * sin(2.0 * M_PI * 0.25 * t));
+            double downbeatImpact = 0.0;
+            if (act > 0.0 && beatIndex % 8 == 0) {
+                double impactPhase = fmod(t, 4.0);
+                downbeatImpact = sin(2.0 * M_PI * 58.0 * impactPhase)
+                    * exp(-impactPhase * 10.0) * (act == 2.0 ? 0.13 : 0.07);
+            }
+            // The third act opens up into the strongest drum and lead section.
+            double actLift = act == 2.0 ? 1.13 : 1.0;
+            sample = (pad + lead + arp + bass + kick + snare + hat + riser + downbeatImpact)
+                * actLift * fadeIn * fadeOut * 0.78;
+            (void)actProgress;
         } else if (kind == 1) {
             envelope = exp(-3.0 * t) * fmin(1.0, t * 22.0);
             double sweep = sin(2.0 * M_PI * (105.0 * t - 31.0 * t * t));
