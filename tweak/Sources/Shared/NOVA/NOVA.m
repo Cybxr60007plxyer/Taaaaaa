@@ -319,7 +319,7 @@ static void SGNOVAInstallFloatingBubble(void) {
     [SGNOVABubble removeFromSuperview];
     SGNOVABubbleWindow = window;
     SGNOVABubble = [[SGNOVABubbleView alloc] initWithFrame:CGRectMake(window.bounds.size.width - 76, window.safeAreaInsets.top + 150, 58, 58)];
-    NSValue *saved = [NSUserDefaults.standardUserDefaults objectForKey:SGNOVAFloatingPositionKey];
+    NSString *saved = [NSUserDefaults.standardUserDefaults objectForKey:SGNOVAFloatingPositionKey];
     if ([saved isKindOfClass:NSString.class]) {
         CGPoint point = CGPointFromString(saved);
         CGRect frame = SGNOVABubble.frame;
@@ -571,9 +571,10 @@ static void SGNOVAAPIRequest(NSString *method, NSURL *url, NSString *authorizati
     [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     if (contentType) [request setValue:contentType forHTTPHeaderField:@"Content-Type"];
     request.HTTPBody = body;
-    [[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         completion(data, [response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response : nil, error);
-    }] resume];
+    }];
+    [task resume];
 }
 
 static NSString *SGNOVAAPIError(NSData *data, NSHTTPURLResponse *response, NSError *error) {
@@ -628,7 +629,7 @@ static void SGNOVAFinishPlaylist(NSString *playlistID, NSString *playlistURL, NS
     if (!playlistID.length) { completion(nil, @"Spotify created no playlist ID"); return; }
     completion(playlistURL, nil);
     SGNOVAUploadCover(playlistID, authorization, title, ^(BOOL uploaded) {
-        SGLog(@"NOVA playlist: cover upload %@", uploaded ? @"succeeded" : @"not available for this Spotify session");
+        NSLog(@"[NOVA] Playlist cover upload %@", uploaded ? @"succeeded" : @"not available for this Spotify session");
     });
 }
 
