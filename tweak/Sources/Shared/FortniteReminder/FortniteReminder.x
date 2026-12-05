@@ -293,6 +293,7 @@ static void sgr_presentFortniteEventPage(void) {
 @property (nonatomic, strong) UIView *eventCoreView;
 @property (nonatomic, strong) NSTimer *eventStageTimer;
 @property (nonatomic, assign) NSInteger lastSoundCountdownSecond;
+@property (nonatomic, assign) BOOL hasInstalledPageCorruptionFX;
 @end
 
 @implementation SGRFortniteEventViewController
@@ -596,6 +597,7 @@ static void sgr_presentFortniteEventPage(void) {
 
 - (void)installCorruptionFXInView:(UIView *)host intensity:(CGFloat)intensity {
     if (!host || CGRectIsEmpty(host.bounds)) return;
+    if (host == self.view) self.hasInstalledPageCorruptionFX = YES;
 
     // Perspective shards: each fragment rotates in 3D space and drifts across the screen.
     NSUInteger shardCount = (NSUInteger)(17.0 * intensity);
@@ -724,6 +726,9 @@ static void sgr_presentFortniteEventPage(void) {
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     self.backdrop.frame = self.view.bounds;
+    if (!self.hasInstalledPageCorruptionFX) {
+        [self installCorruptionFXInView:self.view intensity:1.0];
+    }
 }
 
 - (void)viewDidAppear:(BOOL)animated {
