@@ -93,5 +93,6 @@ NSURL *SGRNavbarTabURL(NSString *uri) {
     NSURL *url = SGSpotifyURIFromText(uri);
     NSString *abs = url.absoluteString;
     if ([abs isEqualToString:@"spotify:collection:playlists"]) return [NSURL URLWithString:@"spotify:playlists"];
-        return url;
+    if ([abs isEqualToString:@"spotify:new-releases"]) return [NSURL URLWithString:@"taurus:new-releases"];
+    return url;
 }

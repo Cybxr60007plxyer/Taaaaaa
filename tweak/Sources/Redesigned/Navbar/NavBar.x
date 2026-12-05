@@ -2,6 +2,7 @@
 #import "Navbar.h"
 #import "Headers/SPTEncoreIconView.h"
 #import "Shared/Navigation/Links.h"
+#import "Shared/Navigation/NewReleases.h"
 #import "Shared/Navigation/TabIcons.h"
 #import <objc/message.h>
 
@@ -93,6 +94,11 @@ static UIView *iconView(NSDictionary *entry) {
 }
 
 - (void)open {
+    if ([self.uri isEqualToString:@"spotify:new-releases"] || [self.uri isEqualToString:@"taurus:new-releases"]) {
+        SGOpenNewReleasesTab();
+        SGRTabBarMarkCustomSelected(self);
+        return;
+    }
     NSURL *url = SGRNavbarTabURL(self.uri);
     NSString *via = nil;
     SGLinkRoute route = SGSpotifyURIRoute(url, &via);
