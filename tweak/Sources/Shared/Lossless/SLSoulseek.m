@@ -217,13 +217,27 @@ static NSInteger slScore(SLResult *file, NSSet *wantedArtists, NSString *wantedT
 
 // Rank what peers offered, best first. A peer is tried once (its best file), then the next peer: a user who
 // is offline or has no slot would fail the same way on every one of his files.
+static BOOL slFormatAllowed(SLResult *file) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    id flacSetting = [defaults objectForKey:@"spotifyglass.lossless.preferFLAC"];
+    id m4aSetting = [defaults objectForKey:@"spotifyglass.lossless.preferALAC"];
+    BOOL allowFLAC = flacSetting ? [flacSetting boolValue] : YES;
+    BOOL allowM4A = m4aSetting ? [m4aSetting boolValue] : YES;
+    NSInteger minimumDepth = [defaults integerForKey:@"spotifyglass.lossless.minBitDepth"];
+    if (minimumDepth != 24) minimumDepth = 16;
+    if ([file.format isEqualToString:@"flac"] && !allowFLAC) return NO;
+    if ([file.format isEqualToString:@"m4a"] && !allowM4A) return NO;
+    if (file.bitDepth > 0 && file.bitDepth < minimumDepth) return NO;
+    return YES;
+}
+
 static NSArray<SLResult *> *slCandidates(NSArray<SLResult *> *offered, NSString *title, NSSet *artists, NSSet *variants, double duration) {
     NSString *wantedTitle = slNormalizeTitle(title);
     NSMutableArray<SLResult *> *scored = [NSMutableArray array];
     for (SLResult *result in offered) {
         NSString *haystack = [NSString stringWithFormat:@"%@ %@", result.path, result.title];
         NSInteger score = slScore(result, artists, wantedTitle, variants, duration, haystack);
-        if (score == NSIntegerMin) continue;
+        if (score == NSIntegerMin || !slFormatAllowed(result)) continue;
         if (result.slotFree) score += 12;                       // starts at once
         score -= MIN(result.queueLength, 400) / 20;             // a long queue is a long wait
         if (result.speed > 1000000) score += 4;                 // 1 MB/s and up
@@ -1168,6 +1182,7 @@ void SLSearchSoulseek(NSString *query, void (^completion)(NSArray<NSDictionary *
         NSMutableArray<NSDictionary *> *results = [NSMutableArray array];
         for (SLResult *result in found) {
             if (![result.format isEqualToString:@"flac"] && ![result.format isEqualToString:@"m4a"] && ![result.format isEqualToString:@"alac"]) continue;
+            if (!slFormatAllowed(result)) continue;
             NSString *source = result.path.lastPathComponent ?: result.title ?: query;
             NSDictionary *entry = @{ @"title": result.title.length ? result.title : source,
                                      @"artist": result.artist ?: @"",
