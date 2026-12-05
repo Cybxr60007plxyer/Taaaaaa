@@ -26,6 +26,7 @@
 #import "App/About/About.h"
 #import "Pages.h"
 #import "Shared/AutoMix/AutoMix.h"
+#import "Shared/GameMode/GameMode.h"
 #import "Shared/NOVA/NOVA.h"
 #import "Shared/TaurusIntro/TaurusOnboarding.h"
 
@@ -676,6 +677,10 @@ static UIViewController *modSettingsPage(void) {
     autoMix.value = ^NSString *{ return SGFlag(SGKeyAutoMix, NO) ? SGAutoMixStatus() : @"Off"; };
     autoMix.refreshOn = SGAutoMixStatusDidChangeNotification;
 
+    SGModRow *gameMode = coloredPageRow(@"Game Mode", @"gamecontroller.fill", teal, ^UIViewController *{ return SGGameModeSettingsPage(); });
+    gameMode.value = ^NSString *{ return SGGameModeSummary(); };
+    gameMode.refreshOn = SGGameModeDidChangeNotification;
+
     SGModRow *flashlightSync = coloredPageRow(
         @"Flashlight Sync",
         @"flashlight.on.fill",
@@ -702,6 +707,7 @@ static UIViewController *modSettingsPage(void) {
         audioEffects,
         nova,
         autoMix,
+        gameMode,
         flashlightSync,
     ]];
     if (@available(iOS 17.0, *)) {
