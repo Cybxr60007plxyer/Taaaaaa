@@ -483,7 +483,7 @@ static void watchSlider(UIView *host) {
     slider.thumbTintColor = UIColor.clearColor;
 }
 
-static const CGFloat kSeekTrackRest = 7, kSeekTrackHeld = 18;
+static const CGFloat kSeekTrackRest = 4, kSeekTrackHeld = 4;
 
 %hook _TtCO17NowPlaying_ECMKit11ProgressBar6Slider
 - (BOOL)isTracking {
