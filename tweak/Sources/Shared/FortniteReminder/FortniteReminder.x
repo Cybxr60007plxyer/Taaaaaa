@@ -149,20 +149,22 @@ static void sgr_presentFortniteEventPage(void) {
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
-    id<UNUserNotificationCenterDelegate> previous = self.previousDelegate;
-    if (previous && [previous respondsToSelector:_cmd]) {
-        [previous userNotificationCenter:center willPresentNotification:notification withCompletionHandler:^(UNNotificationPresentationOptions options) {
-            completionHandler(options);
-        }];
-        return;
-    }
-    if (@available(iOS 14.0, *)) {
-        completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList | UNNotificationPresentationOptionSound);
-    } else {
+    if ([notification.request.identifier isEqualToString:kSGRFortniteReminderID]) {
+        if (@available(iOS 14.0, *)) {
+            completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList | UNNotificationPresentationOptionSound);
+        } else {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        completionHandler(UNNotificationPresentationOptionAlert | UNNotificationPresentationOptionSound);
+            completionHandler(UNNotificationPresentationOptionAlert | UNNotificationPresentationOptionSound);
 #pragma clang diagnostic pop
+        }
+        return;
+    }
+    id<UNUserNotificationCenterDelegate> previous = self.previousDelegate;
+    if (previous && [previous respondsToSelector:_cmd]) {
+        [previous userNotificationCenter:center willPresentNotification:notification withCompletionHandler:completionHandler];
+    } else {
+        completionHandler(UNNotificationPresentationOptionNone);
     }
 }
 
@@ -552,10 +554,7 @@ static void sgr_presentFortniteEventPage(void) {
     if (self.soundEnabled) {
         [self startFortniteAudioWithIntro:YES];
     } else {
-        [self.ambiencePlayer stop];
-        [self.effectPlayer stop];
-        self.ambiencePlayer = nil;
-        self.effectPlayer = nil;
+        [self stopFortniteAudio];
     }
 }
 
