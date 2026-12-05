@@ -277,22 +277,19 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
     if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
     UIView *button = SGRFindByIdentifier(host, identifier, key);
     if (!button) return;
-    static Class icon, lottie;
-    if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
-    if (!lottie) lottie = NSClassFromString(@"Lottie.LottieAnimationView");
-    SGForEachView(button, ^(UIView *view) {
-        if (view == button || [view isKindOfClass:SGRGlyphView.class]) return;
-        BOOL nativeGlyph = [view isKindOfClass:UIImageView.class] || (icon && [view isKindOfClass:icon]);
-        BOOL nativeAnimation = (lottie && [view isKindOfClass:lottie]) || [NSStringFromClass(view.class) containsString:@"LottieAnimationView"];
-        if (nativeGlyph || nativeAnimation) {
-            view.alpha = 0;
-            view.hidden = YES;
-            view.userInteractionEnabled = NO;
-            view.accessibilityElementsHidden = YES;
-        }
-    });
+
     SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
-    // Apple Music marks enabled shuffle/repeat in its accent; inactive controls stay secondary.
+    // Spotify recreates/animates its native toggle artwork after a tap. Hide every
+    // descendant except Taurus' replacement, not just known image/Lottie classes.
+    SGForEachView(button, ^(UIView *view) {
+        if (view == button || view == glyph) return;
+        view.hidden = YES;
+        view.alpha = 0;
+        view.userInteractionEnabled = NO;
+        view.accessibilityElementsHidden = YES;
+    });
+
+    // Keep Spotify's button itself untouched so shuffle/repeat still work normally.
     glyph.tintColor = appleMusicControlSelected(button) ? (SGRAccentColor() ?: SGRPrimary()) : SGRSecondary();
     keepOnTop(glyph, button);
 }
