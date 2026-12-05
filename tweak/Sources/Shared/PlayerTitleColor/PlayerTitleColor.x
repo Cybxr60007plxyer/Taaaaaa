@@ -364,6 +364,7 @@ static SGPlayerTitleColorWatcher *sg_titleColorWatcher;
                     object:nil
                      queue:NSOperationQueue.mainQueue
                 usingBlock:^(NSNotification *note) {
+        (void)note;
         sgRefreshPlayerTitleColor();
     }];
 
