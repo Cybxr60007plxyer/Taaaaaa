@@ -352,8 +352,7 @@ static void appleMusicArrangeControls(UIView *host) {
 static void scheduleAppleMusicToggleRefresh(UIView *host) {
     if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
     __weak UIView *weakHost = host;
-    // Spotify can recreate native toggle artwork after the control's own
-    // animation/layout pass, which can run after the parent controller's pass.
+    // Spotify can recreate native toggle artwork after its own animation/layout pass.
     const NSTimeInterval delays[] = {0.05, 0.16, 0.35, 0.70};
     for (NSUInteger i = 0; i < sizeof(delays) / sizeof(delays[0]); i++) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delays[i] * NSEC_PER_SEC)),
