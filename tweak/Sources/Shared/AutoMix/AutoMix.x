@@ -264,7 +264,7 @@ static id sgPrepareRequest(id request, BOOL nested) {
 }
 
 static void sgEmitMixTelemetry(SPTPlayerState *state) {
-    if (!SGAutoMixEnabled() || !state) return;
+    if ((!SGAutoMixEnabled() && !SGAutoMixAvoidRepeatsEnabled()) || !state) return;
     sgLoadRecentHistoryIfNeeded();
     NSString *uri = sgURIString(state.track) ?: @"";
     NSString *ctx = sgURIString(state.contextURI) ?: @"";
