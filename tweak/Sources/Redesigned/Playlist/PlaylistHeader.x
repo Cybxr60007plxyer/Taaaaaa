@@ -71,6 +71,7 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     AVPlayerLooper *_motionLooper;
     SGMotionFollower *_motionFollower;
     id _motionObserver;
+    NSArray *_motionLifecycleObservers;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -94,6 +95,7 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     _motionFollower = [[SGMotionFollower alloc] initWithBegin:^BOOL(NSString *uri, SPTPlayerState *state) {
         SGRPlaylistHero *hero = weakSelf;
         return hero && SGPlaylistMotionEnabled() && hero.window != nil
+            && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
             && !UIAccessibilityIsReduceMotionEnabled() && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
     } found:^(NSString *uri, NSURL *file) {
         [weakSelf setMotionFile:file];
@@ -103,6 +105,17 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
             SGRPlaylistHero *hero = weakSelf;
             if (hero) [hero->_motionFollower restart];
         }];
+    NSMutableArray *lifecycleObservers = [NSMutableArray array];
+    for (NSNotificationName name in @[UIApplicationDidBecomeActiveNotification, UIApplicationWillResignActiveNotification,
+                                      NSProcessInfoPowerStateDidChangeNotification, UIAccessibilityReduceMotionStatusDidChangeNotification]) {
+        id observer = [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
+            usingBlock:^(NSNotification *note) {
+                SGRPlaylistHero *hero = weakSelf;
+                if (hero) [hero->_motionFollower restart];
+            }];
+        [lifecycleObservers addObject:observer];
+    }
+    _motionLifecycleObservers = [lifecycleObservers copy];
 
     // Above the picture's own layer whatever else is added to the view later.
     _scrim = [CAGradientLayer layer];
@@ -169,6 +182,7 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
 
 - (void)dealloc {
     if (_motionObserver) [NSNotificationCenter.defaultCenter removeObserver:_motionObserver];
+    for (id observer in _motionLifecycleObservers) [NSNotificationCenter.defaultCenter removeObserver:observer];
     [_motionPlayer pause];
 }
 
