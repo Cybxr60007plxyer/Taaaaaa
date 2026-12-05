@@ -45,7 +45,8 @@ static void SGRSetVisualizerStyleValue(NSString *style) {
     @"Fallback hills over Fluid held still",
     @"GPU nebula shader",
     @"GPU bars shader",
-    @"GPU halo shader"
+    @"GPU halo shader",
+    @"Radial orbit visualiser"
   ];
   return self;
 }

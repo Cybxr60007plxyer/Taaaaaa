@@ -42,7 +42,10 @@ static const double kRetrySeconds = 2;
         return;
     }
     SPTPlayerState *state = SGPlayerState();
-    NSString *track = SGURIString(state.track.URI);
+    if (!state) return;
+    SPTPlayerTrack *currentTrack = state.track;
+    NSString *track = currentTrack && [currentTrack respondsToSelector:@selector(URI)]
+        ? SGURIString(currentTrack.URI) : nil;
     if (![track isEqualToString:_track]) {
         if (_path) SGLosslessStop(YES);
         _track = track;
@@ -53,7 +56,7 @@ static const double kRetrySeconds = 2;
     }
     // A track's first report can come before its title and length: look again until both are known.
     if (track && !_looked) {
-        NSString *title = state.track.trackTitle;
+        NSString *title = [currentTrack respondsToSelector:@selector(trackTitle)] ? currentTrack.trackTitle : nil;
         _path = SGLosslessStoreFile(track, title ?: @"", state.duration);
         _looked = _path || (title.length && state.duration > 0);
         if (_looked) SGLog(@"lossless: %@ (%.1f s): %@", track, state.duration, _path.lastPathComponent ?: @"no file");
@@ -61,7 +64,8 @@ static const double kRetrySeconds = 2;
     // Spotify fetches a song as it starts, so its quality is set while the one before plays.
     id future = [state respondsToSelector:@selector(future)] ? state.future : nil;
     id upcoming = [future isKindOfClass:NSArray.class] ? [(NSArray *)future firstObject] : nil;
-    SPTPlayerTrack *next = [upcoming isKindOfClass:objc_getClass("SPTPlayerTrack")] ? upcoming : nil;
+    Class trackClass = objc_getClass("SPTPlayerTrack");
+    SPTPlayerTrack *next = trackClass && [upcoming isKindOfClass:trackClass] ? upcoming : nil;
     NSString *nextURI = SGURIString(next.URI);
     // Again when the folder changes: a file can arrive while the song before plays.
     NSDate *changed = [NSFileManager.defaultManager attributesOfItemAtPath:SGLosslessStoreDirectory() error:NULL].fileModificationDate;
@@ -73,7 +77,9 @@ static const double kRetrySeconds = 2;
     }
     // A download can finish while this same track is already playing. Recheck its file when the library changes.
     if (track && !_path && _looked && storeChanged) {
-        _path = SGLosslessStoreFile(track, state.track.trackTitle ?: @"", state.duration);
+        _path = SGLosslessStoreFile(track,
+            [currentTrack respondsToSelector:@selector(trackTitle)] ? (currentTrack.trackTitle ?: @"") : @"",
+            state.duration);
         if (_path) {
             _failures = 0;
             _gaveUpEpoch = 0;
