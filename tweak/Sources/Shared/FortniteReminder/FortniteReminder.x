@@ -407,7 +407,7 @@ static void sgr_presentFortniteEventPage(void) {
     titleGlitch.repeatCount = HUGE_VALF;
     titleGlitch.timeOffset = 0.9;
     [title.layer addAnimation:titleGlitch forKey:@"sgr.corrupt.titleGlitch"];
-    CABasicAnimation *titleFlicker = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    CAKeyframeAnimation *titleFlicker = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
     titleFlicker.values = @[@1.0, @0.76, @1.0, @0.92, @1.0];
     titleFlicker.keyTimes = @[@0.0, @0.08, @0.13, @0.18, @1.0];
     titleFlicker.duration = 3.2;
