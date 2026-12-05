@@ -54,10 +54,20 @@ static const double kRetrySeconds = 2;
     NSString *nextURI = SGURIString(next.URI);
     // Again when the folder changes: a file can arrive while the song before plays.
     NSDate *changed = [NSFileManager.defaultManager attributesOfItemAtPath:SGLosslessStoreDirectory() error:NULL].fileModificationDate;
-    if (![nextURI isEqualToString:_next] || ![changed isEqualToDate:_folderChanged]) {
+    BOOL storeChanged = ![changed isEqualToDate:_folderChanged];
+    if (![nextURI isEqualToString:_next] || storeChanged) {
         _next = nextURI;
         _folderChanged = changed;
         _nextHas = nextURI && SGLosslessStoreHas(nextURI, next.trackTitle ?: @"");
+    }
+    // A download can finish while this same track is already playing. Recheck its file when the library changes.
+    if (track && !_path && _looked && storeChanged) {
+        _path = SGLosslessStoreFile(track, state.track.trackTitle ?: @"", state.duration);
+        if (_path) {
+            _failures = 0;
+            _gaveUpEpoch = 0;
+            SGLog(@"lossless: found %@ for the current track", _path.lastPathComponent);
+        }
     }
     SGLosslessLowerQuality(_nextHas);
 
