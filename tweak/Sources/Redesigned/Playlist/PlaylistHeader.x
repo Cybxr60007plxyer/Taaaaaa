@@ -345,6 +345,12 @@ static void applyToolbar(UIView *headerRoot, BOOL hidden) {
     static char kFieldKey, kSortBoxKey, kFieldGlassKey, kSortGlassKey;
     UIView *toolbar = SGRFindByIdentifier(headerRoot, @"Components.Header.UI.Toolbar.Content", &kToolbarKey);
     if (!toolbar) return;
+    CGFloat targetAlpha = hidden ? 0.0 : 1.0;
+    if (fabs(toolbar.alpha - targetAlpha) > 0.01) {
+        toolbar.alpha = targetAlpha;
+        toolbar.userInteractionEnabled = !hidden;
+        toolbar.accessibilityElementsHidden = hidden;
+    }
     UIView *field = SGRFindByIdentifier(toolbar, @"Components.Header.UI.Toolbar.SearchField", &kFieldKey);
     glassUp(field, &kFieldGlassKey);
     glassUp(SGRFindByIdentifier(toolbar, @"Components.Header.UI.Toolbar.ButtonContainer", &kSortBoxKey), &kSortGlassKey);
@@ -420,7 +426,7 @@ static void applyHeader(UIView *layout) {
     if (!block) return;
 
     UIView *plane = applyBackground(layout);
-    applyToolbar(headerRoot);
+    applyToolbar(headerRoot, playlistScrolledDown(layout));
     applyScrims(headerRoot);
     SGRHeaderInfo *info = applyInfo(block, headerRoot, headerVC);
 
