@@ -17,6 +17,7 @@ static BOOL backdropOn(void) {
 
 static __weak UIViewController *sg_nativeInfoUnit;
 static NSString *sg_lastNativeDiagnostic;
+static BOOL sg_refreshingNativePlayerInfo = NO;
 
 static UILabel *nativeLabelWithIdentifier(UIView *view, NSString *identifier) {
     if (!view || !identifier.length) return nil;
@@ -86,6 +87,9 @@ static void dumpNativePlayerLabels(UIView *view,
 }
 
 static void refreshNativePlayerInfo(void) {
+    // viewDidLayoutSubviews can be entered again while Spotify is laying out
+    // labels. Never recurse into the same refresh pass.
+    if (sg_refreshingNativePlayerInfo) return;
     UIViewController *unit = sg_nativeInfoUnit;
     UIView *host = unit.viewIfLoaded;
     if (!host) return;
@@ -93,6 +97,8 @@ static void refreshNativePlayerInfo(void) {
     SPTPlayerState *state = SGPlayerState();
     SPTPlayerTrack *track = state.track;
     if (!track) return;
+
+    sg_refreshingNativePlayerInfo = YES;
 
     NSDictionary *metadata =
         [track.metadata isKindOfClass:NSDictionary.class]
@@ -192,8 +198,9 @@ static void refreshNativePlayerInfo(void) {
         [artist setNeedsLayout];
     }
 
-    [host setNeedsLayout];
-    [host layoutIfNeeded];
+    // Do not force layout from inside viewDidLayoutSubviews: that can
+    // recursively re-enter this hook and crash Classic Spotify.
+    sg_refreshingNativePlayerInfo = NO;
 }
 
 static void scheduleNativePlayerInfoRefresh(void) {
