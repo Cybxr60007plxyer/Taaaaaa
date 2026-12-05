@@ -17,6 +17,7 @@
 // touches below the bottom stack's bounds back to the row.
 #import <substrate.h>
 #import "Core/SGCore.h"
+#import "Core/SGUIMode.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/Player/PlayerState.h"
 #import "Player.h"
@@ -39,6 +40,7 @@ static const CGFloat kVolumeMargin = 24;
 static const CGFloat kVolumeLift = 10;
 
 static char kConnectKey, kShareKey, kTrimmerKey, kSharedByKey, kQueueKey, kLyricsGlyphKey, kReachKey;
+static char kAppleMusicQueueGlyphKey;
 static __weak SGRGlyphButton *sg_lyricsGlyph;
 static __weak UIView *sg_footerHost;
 static BOOL sg_playerIsVisible;
@@ -151,6 +153,42 @@ static SGRGlyphButton *lyricsGlyphIn(UIView *host) {
 }
 
 #pragma mark - the row
+
+// Apple Music uses a plain queue-list glyph. Keep Spotify's queue button and its action intact;
+ // only replace the artwork inside it while Apple Music appearance is active.
+static void appleMusicQueueGlyph(UIView *button) {
+    if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !button) return;
+    static Class encoreIcon, lottie;
+    if (!encoreIcon) encoreIcon = NSClassFromString(@"SPTEncoreIconView");
+    if (!lottie) lottie = NSClassFromString(@"Lottie.LottieAnimationView");
+    SGForEachView(button, ^(UIView *view) {
+        if (view == button || [view isKindOfClass:SGRGlyphView.class]) return;
+        BOOL nativeGlyph = [view isKindOfClass:UIImageView.class] || (encoreIcon && [view isKindOfClass:encoreIcon]);
+        BOOL nativeAnimation = (lottie && [view isKindOfClass:lottie]) || [NSStringFromClass(view.class) containsString:@"LottieAnimationView"];
+        if (nativeGlyph || nativeAnimation) {
+            view.alpha = 0;
+            view.hidden = YES;
+            view.userInteractionEnabled = NO;
+            view.accessibilityElementsHidden = YES;
+        }
+    });
+    SGRGlyphView *glyph = objc_getAssociatedObject(button, &kAppleMusicQueueGlyphKey);
+    if (!glyph) {
+        glyph = [[SGRGlyphView alloc] initWithSymbol:@"list.bullet" pointSize:21 weight:UIImageSymbolWeightRegular];
+        objc_setAssociatedObject(button, &kAppleMusicQueueGlyphKey, glyph, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    glyph.tintColor = SGRSecondary();
+    glyph.bounds = CGRectMake(0, 0, 28, 28);
+    glyph.contentMode = UIViewContentModeScaleAspectFit;
+    glyph.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                             UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    if (glyph.superview != button) [button addSubview:glyph];
+    glyph.center = CGPointMake(CGRectGetMidX(button.bounds), CGRectGetMidY(button.bounds));
+    glyph.hidden = NO;
+    glyph.alpha = 1;
+    glyph.userInteractionEnabled = NO;
+    if (button.subviews.lastObject != glyph) [button bringSubviewToFront:glyph];
+}
 
 static UIView *connectGlyphIn(UIView *holder) {
     __block UIView *glyph = nil;
@@ -340,6 +378,7 @@ static void lowerRow(UIView *row) {
     CGFloat connectFrom = glyph ? moveTo(arrangedAround(connect, host), glyph, CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds)), host, round(width * kMiddle)) : -1;
 
     UIView *queue = SGRFindByIdentifier(host, @"QueueButtonNowPlaying", &kQueueKey);
+    appleMusicQueueGlyph(queue);
     CGFloat queueFrom = moveTo(arrangedAround(queue, host), queue, CGPointMake(CGRectGetMidX(queue.bounds), CGRectGetMidY(queue.bounds)), host, round(width * (rtl ? kLeading : kTrailing)));
 
     UIView *anchor = glyph ?: (connect ?: queue);
