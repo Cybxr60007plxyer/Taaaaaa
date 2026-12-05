@@ -103,7 +103,18 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     _motionObserver = [NSNotificationCenter.defaultCenter addObserverForName:SGPlaylistMotionDidChangeNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
             SGRPlaylistHero *hero = weakSelf;
-            if (hero) [hero->_motionFollower restart];
+
+            if (!hero) return;
+
+            BOOL allowed = hero.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+
+                && SGPlaylistMotionEnabled() && !UIAccessibilityIsReduceMotionEnabled()
+
+                && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
+
+            if (!allowed) [hero setMotionFile:nil];
+
+            [hero->_motionFollower restart];
         }];
     NSMutableArray *lifecycleObservers = [NSMutableArray array];
     for (NSNotificationName name in @[UIApplicationDidBecomeActiveNotification, UIApplicationWillResignActiveNotification,
@@ -111,7 +122,18 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
         id observer = [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
             usingBlock:^(NSNotification *note) {
                 SGRPlaylistHero *hero = weakSelf;
-                if (hero) [hero->_motionFollower restart];
+
+                if (!hero) return;
+
+                BOOL allowed = hero.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+
+                    && SGPlaylistMotionEnabled() && !UIAccessibilityIsReduceMotionEnabled()
+
+                    && !NSProcessInfo.processInfo.isLowPowerModeEnabled;
+
+                if (!allowed) [hero setMotionFile:nil];
+
+                [hero->_motionFollower restart];
             }];
         [lifecycleObservers addObject:observer];
     }
