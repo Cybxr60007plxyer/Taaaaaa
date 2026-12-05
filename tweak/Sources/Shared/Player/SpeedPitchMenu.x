@@ -50,6 +50,8 @@ static void animateOpen(void (^animations)(void), void (^completion)(BOOL finish
 }
 static const float kMinSpeed = 0.5f, kMaxSpeed = 2, kSpeedStep = 0.05f;
 static const float kMaxPitch = 12;
+// Speed is applied at most this often while the slider moves.
+static const NSTimeInterval kSpeedInterval = 0.05;
 static NSTimeInterval sg_moreTappedAt;
 static BOOL sg_open;
 static char kBlockKey, kDecidedKey, kWatchedKey, kShownAtKey, kRowsInKey, kAccessoryKey;
@@ -79,6 +81,8 @@ NSNotificationName const SGSpeedPitchChangedNotification = @"SGSpeedPitchChanged
     UISwitch *_follow;
     UIView *_accessoryView;
     float _shownSpeed, _shownPitch, _shownReverb;
+    NSTimeInterval _speedSentAt;
+    BOOL _speedPending;
 }
 
 static UIImage *symbol(NSString *name, CGFloat size, UIImageSymbolWeight weight) {
@@ -429,6 +433,8 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
 }
 
 - (void)sendSpeed {
+    _speedPending = NO;
+    _speedSentAt = CACurrentMediaTime();
     SGSetPlayerSpeed(_shownSpeed);
 }
 
@@ -437,10 +443,17 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
         float speed = snappedSpeed(slider.value);
         if (speed == _shownSpeed) return;
         if (speed == 1 || _shownSpeed == 1) SGPlayFeedback(SGFeedbackDetent);
-        // Keep the audio unit at its current rate while the thumb moves. Applying
-        // every intermediate value repeatedly retunes Apple's time-pitch unit and
-        // can interrupt the audio stream during a large speed change.
         _shownSpeed = speed;
+        NSTimeInterval wait = kSpeedInterval - (CACurrentMediaTime() - _speedSentAt);
+        if (wait <= 0) [self sendSpeed];
+        else if (!_speedPending) {
+            _speedPending = YES;
+            __weak SGSpeedPitchView *weakSelf = self;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                SGSpeedPitchView *view = weakSelf;
+                if (view && view->_speedPending) [view sendSpeed];
+            });
+        }
     } else if (slider == _pitch) {
         float pitch = roundf(slider.value);
         if (pitch == _shownPitch) return;
@@ -460,7 +473,7 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
 - (void)sliderReleased:(UISlider *)slider {
     if (slider == _speed) {
         slider.value = _shownSpeed;
-        if (snappedSpeed(SGPlayerSpeed()) != _shownSpeed) [self sendSpeed];
+        if (_speedPending || snappedSpeed(SGPlayerSpeed()) != _shownSpeed) [self sendSpeed];
     } else if (slider == _pitch) {
         slider.value = _shownPitch;
     } else {
