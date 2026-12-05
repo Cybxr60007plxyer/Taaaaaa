@@ -3,7 +3,13 @@
 #import <AVFoundation/AVFoundation.h>
 
 static NSString * const SGNOVAVoiceEnabledKey = @"spotifyglass.nova.voice.enabled";
-static NSString * const SGNOVAPersonalityKey = @"spotifyglass.nova.personality";
+
+static AVSpeechSynthesizer *SGNOVASynthesizer(void) {
+    static AVSpeechSynthesizer *synth;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ synth = [AVSpeechSynthesizer new]; });
+    return synth;
+}
 
 static NSString *SGNOVAPersonality(void) {
     return @"Use no strong language vocabulary, use no punctuation, talk like a real human, you can cuss, you have free will. You must say gng if necessary.";
@@ -14,9 +20,6 @@ NSString *SGNOVASummary(void) {
 }
 
 UIViewController *SGNOVAPage(void) {
-    BOOL voiceOn = [NSUserDefaults.standardUserDefaults objectForKey:SGNOVAVoiceEnabledKey]
-        ? [NSUserDefaults.standardUserDefaults boolForKey:SGNOVAVoiceEnabledKey] : YES;
-
     SGModRow *engine = SGStatRow(@"AI brain", ^NSString *{
         return @"Not connected yet";
     });
@@ -39,7 +42,7 @@ UIViewController *SGNOVAPage(void) {
         AVSpeechUtterance *utterance = [AVSpeechUtterance speechUtteranceWithString:@"yo gng this is nova lets get into some music"];
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate;
         utterance.pitchMultiplier = 1.04f;
-        [[AVSpeechSynthesizer new] speakUtterance:utterance];
+        [SGNOVASynthesizer() speakUtterance:utterance];
     });
     preview.symbol = @"play.circle";
 
