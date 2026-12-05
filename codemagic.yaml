@@ -69,7 +69,12 @@ workflows:
           chmod +x build-xcframework.sh
           ./build-xcframework.sh ios-device
           test -d build-apple/llama.xcframework
-          mkdir -p "$CM_BUILD_DIR/out"
+          test -f build-ios-device/temp/combined.a
+          mkdir -p "$CM_BUILD_DIR/out/NOVA_llama_static/include"
+          cp build-ios-device/temp/combined.a "$CM_BUILD_DIR/out/NOVA_llama_static/libnova.a"
+          cp -R build-ios-device/framework/llama.framework/Headers/. "$CM_BUILD_DIR/out/NOVA_llama_static/include/"
+          ditto -c -k --sequesterRsrc --keepParent "$CM_BUILD_DIR/out/NOVA_llama_static" "$CM_BUILD_DIR/out/NOVA_llama_static_ios.zip"
           ditto -c -k --sequesterRsrc --keepParent build-apple/llama.xcframework "$CM_BUILD_DIR/out/NOVA_llama_ios.zip"
     artifacts:
       - "out/NOVA_llama_ios.zip"
+      - "out/NOVA_llama_static_ios.zip"
