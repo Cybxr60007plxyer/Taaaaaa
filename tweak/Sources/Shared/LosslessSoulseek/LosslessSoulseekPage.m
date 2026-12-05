@@ -1,6 +1,8 @@
 #import "Shared/LosslessSoulseek/LosslessSoulseek.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SGLastTrack.h"
+#import "Shared/Lossless/SLSoulseek.h"
+#import "Shared/Lossless/SGLossless.h"
 
 @interface SGLosslessSoulseekPageController : UIViewController <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
 @property (nonatomic, assign) SGLosslessSoulseekTab activeTab;
@@ -12,6 +14,9 @@
 @property (nonatomic, strong) UILabel *heroTitleLabel;
 @property (nonatomic, strong) UILabel *heroSubLabel;
 @property (nonatomic, strong) UILabel *heroBadgeLabel;
+@property (nonatomic, assign) BOOL searchInProgress;
+@property (nonatomic, copy) NSString *searchError;
+@property (nonatomic, assign) NSUInteger searchGeneration;
 @end
 
 @implementation SGLosslessSoulseekPageController
@@ -52,8 +57,8 @@
     [self.view addSubview:self.segmentedControl];
 
     self.searchField = [UITextField new];
-    self.searchField.placeholder = @"Track title (blank = playing track)";
-    self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Track title (blank = playing track)"
+    self.searchField.placeholder = @"Search Soulseek for a track";
+    self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search Soulseek for a track"
                                                                          attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.45 alpha:1.0]}];
     self.searchField.returnKeyType = UIReturnKeySearch;
     self.searchField.delegate = self;
@@ -100,7 +105,7 @@
         [self.tableView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor]
     ]];
 
-    self.searchResults = [[SGLosslessSoulseekManager sharedManager] searchCandidatesForQuery:@""];
+    self.searchResults = @[];
     [self updateSearchBarVisibility];
     [self sgr_refreshHeroCard];
 
@@ -313,7 +318,7 @@
     #pragma unused(tableView)
     SGLosslessSoulseekManager *mgr = [SGLosslessSoulseekManager sharedManager];
     if (self.activeTab == SGLosslessSoulseekTabSearch) {
-        return section == 0 ? 1 : (NSInteger)self.searchResults.count;
+        return section == 0 ? 1 : MAX(1, (NSInteger)self.searchResults.count);
     }
     if (self.activeTab == SGLosslessSoulseekTabRules) {
         return section == 0 ? 4 : 2;
@@ -374,22 +379,22 @@
     if (self.activeTab == SGLosslessSoulseekTabRules) {
         if (indexPath.section == 0) {
             if (indexPath.row == 0) {
-                cell.textLabel.text = @"Lossless Streaming (Prefer FLAC)";
-                cell.detailTextLabel.text = mgr.preferFLAC ? @"Direct FLAC stream enabled" : @"Off";
+                cell.textLabel.text = @"Include FLAC downloads";
+                cell.detailTextLabel.text = mgr.preferFLAC ? @"FLAC results are eligible" : @"FLAC results are filtered out";
                 UISwitch *sw = [UISwitch new];
                 sw.on = mgr.preferFLAC;
                 [sw addTarget:self action:@selector(togglePreferFLAC:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = sw;
             } else if (indexPath.row == 1) {
-                cell.textLabel.text = @"Lossless Streaming (Prefer ALAC)";
-                cell.detailTextLabel.text = mgr.preferALAC ? @"Apple Lossless enabled" : @"Off";
+                cell.textLabel.text = @"Include M4A lossless downloads";
+                cell.detailTextLabel.text = mgr.preferALAC ? @"M4A results with lossless metadata are eligible" : @"M4A results are filtered out";
                 UISwitch *sw = [UISwitch new];
                 sw.on = mgr.preferALAC;
                 [sw addTarget:self action:@selector(togglePreferALAC:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = sw;
             } else if (indexPath.row == 2) {
-                cell.textLabel.text = @"Auto-Swap to Lossless / Local";
-                cell.detailTextLabel.text = mgr.autoSwapWhenDownloaded ? @"Replaces compressed playback" : @"Manual playback only";
+                cell.textLabel.text = @"Link downloaded files to tracks";
+                cell.detailTextLabel.text = mgr.autoSwapWhenDownloaded ? @"Matching files are linked for automatic replacement" : @"Files stay in the local library only";
                 UISwitch *sw = [UISwitch new];
                 sw.on = mgr.autoSwapWhenDownloaded;
                 [sw addTarget:self action:@selector(toggleAutoSwap:) forControlEvents:UIControlEventValueChanged];
