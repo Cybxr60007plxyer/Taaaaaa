@@ -1,4 +1,6 @@
 #import <QuartzCore/QuartzCore.h>
+#import <CoreText/CoreText.h>
+#import <math.h>
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "PlayerTitleColor.h"
@@ -59,7 +61,8 @@ static void sgApplyPlayerTitleColor(UILabel *label) {
         mask.frame = gradient.bounds;
         mask.contentsScale = UIScreen.mainScreen.scale;
         mask.string = label.text ?: @"";
-        mask.font = (__bridge CFTypeRef)label.font.fontName;
+        CTFontRef font = CTFontCreateWithName((__bridge CFStringRef)label.font.fontName, label.font.pointSize, NULL);
+        if (font) { mask.font = font; CFRelease(font); }
         mask.fontSize = label.font.pointSize;
         mask.alignmentMode = label.textAlignment == NSTextAlignmentCenter ? kCAAlignmentCenter :
                              (label.textAlignment == NSTextAlignmentRight ? kCAAlignmentRight : kCAAlignmentLeft);
@@ -80,6 +83,11 @@ static void sgApplyPlayerTitleColor(UILabel *label) {
 - (void)setText:(NSString *)text {
     %orig;
     if (sgIsPlayerTitle(self)) sgApplyPlayerTitleColor(self);
+}
+- (void)setTextColor:(UIColor *)color {
+    if (!sgIsPlayerTitle(self)) { %orig; return; }
+    if (SGInt(SGKeyPlayerTitleColorMode, 0) == 1) %orig(UIColor.clearColor);
+    else %orig(sgSelectedTitleColor());
 }
 %end
 
