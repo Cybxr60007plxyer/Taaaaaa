@@ -669,6 +669,40 @@ void SGRPlayerToggleLyrics(void) {
   setOpen(!sg_open, YES);
 }
 
+static UILabel *SGRLabelMatchingTrackText(UIView *view, NSArray<NSString *> *candidates, UILabel *excluding) {
+  if (!view || !candidates.count) return nil;
+  if ([view isKindOfClass:UILabel.class] && view != excluding) {
+    UILabel *label = (UILabel *)view;
+    NSString *value = label.text ?: @"";
+    NSString *accessibility = label.accessibilityLabel ?: @"";
+    for (NSString *candidate in candidates) {
+      if (!candidate.length) continue;
+      if ([value isEqualToString:candidate] || [accessibility isEqualToString:candidate]) return label;
+    }
+  }
+  for (UIView *child in view.subviews) {
+    UILabel *found = SGRLabelMatchingTrackText(child, candidates, excluding);
+    if (found) return found;
+  }
+  return nil;
+}
+
+static void SGRAppendTrackLabelDiagnostics(UIView *view, NSMutableString *output, NSUInteger depth) {
+  if (!view || depth > 12) return;
+  if ([view isKindOfClass:UILabel.class]) {
+    UILabel *label = (UILabel *)view;
+    [output appendFormat:@"\\nlabel %@ id=%@ text=%@ accessibility=%@ frame=%@",
+      NSStringFromClass(label.class),
+      label.accessibilityIdentifier.length ? label.accessibilityIdentifier : @"(none)",
+      label.text ?: @"(nil)",
+      label.accessibilityLabel ?: @"(nil)",
+      NSStringFromCGRect(label.frame)];
+  } else if (depth < 4) {
+    [output appendFormat:@"\\nview %@ frame=%@", NSStringFromClass(view.class), NSStringFromCGRect(view.frame)];
+  }
+  for (UIView *child in view.subviews) SGRAppendTrackLabelDiagnostics(child, output, depth + 1);
+}
+
 static void refreshPlayerInfoLabels(void) {
   UIView *host = sg_host;
   if (!host) host = sg_info.viewIfLoaded;
@@ -684,6 +718,34 @@ static void refreshPlayerInfoLabels(void) {
       ? edit[@"artist"] : track.artistName;
   UILabel *title = (UILabel *)SGRFindByIdentifier(host, @"now-playing-title-label", &kTitleKey);
   UILabel *artist = (UILabel *)SGRFindByIdentifier(host, @"now-playing-subtitle-label", &kArtistKey);
+
+  // Redesigned Spotify may expose TrackInfoInput instead of legacy label identifiers.
+  if (![title isKindOfClass:UILabel.class]) {
+    title = SGRLabelMatchingTrackText(host, @[track.trackTitle ?: @"", titleText ?: @""], nil);
+  }
+  if (![artist isKindOfClass:UILabel.class]) {
+    artist = SGRLabelMatchingTrackText(host, @[track.artistName ?: @"", artistText ?: @""], title);
+  }
+
+  static NSString *lastDiagnostic;
+  NSMutableString *diagnostic = [NSMutableString stringWithFormat:
+    @"REDESIGNED PLAYER INFO DIAGNOSTIC\\ntrack=%@\\noriginal title=%@\\noriginal artist=%@\\nedited title=%@\\nedited artist=%@\\nhost=%@\\nmatched title=%@ (%@)\\nmatched artist=%@ (%@)",
+    SGURIString(track.URI) ?: @"(no URI)",
+    track.trackTitle ?: @"(nil)",
+    track.artistName ?: @"(nil)",
+    titleText ?: @"(nil)",
+    artistText ?: @"(nil)",
+    NSStringFromClass(host.class),
+    title ? NSStringFromClass(title.class) : @"(not found)",
+    title.text ?: @"(nil)",
+    artist ? NSStringFromClass(artist.class) : @"(not found)",
+    artist.text ?: @"(nil)"];
+  SGRAppendTrackLabelDiagnostics(host, diagnostic, 0);
+  if (![diagnostic isEqualToString:lastDiagnostic]) {
+    lastDiagnostic = [diagnostic copy];
+    SGLogLong(@"REDESIGNED_PLAYER_INFO", diagnostic);
+  }
+
   if ([title isKindOfClass:UILabel.class] && titleText.length && ![title.text isEqualToString:titleText]) title.text = titleText;
   if ([artist isKindOfClass:UILabel.class] && artistText.length && ![artist.text isEqualToString:artistText]) artist.text = artistText;
 }
