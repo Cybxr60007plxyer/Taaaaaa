@@ -30,6 +30,17 @@ static const double kRetrySeconds = 2;
 }
 
 - (void)tick {
+    id autoSwapSetting = [NSUserDefaults.standardUserDefaults objectForKey:@"spotifyglass.lossless.autoSwap"];
+    if (autoSwapSetting && ![autoSwapSetting boolValue]) {
+        if (_path || SGLosslessPlaying()) SGLosslessStop(YES);
+        _path = nil;
+        _looked = NO;
+        _nextHas = NO;
+        _failures = 0;
+        _gaveUpEpoch = 0;
+        SGLosslessLowerQuality(NO);
+        return;
+    }
     SPTPlayerState *state = SGPlayerState();
     NSString *track = SGURIString(state.track.URI);
     if (![track isEqualToString:_track]) {
