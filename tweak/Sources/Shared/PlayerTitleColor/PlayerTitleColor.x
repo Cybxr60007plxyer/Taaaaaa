@@ -21,8 +21,7 @@ static BOOL sgIsPlayerTitle(UILabel *label) {
     NSString *visible = label.text ?: label.accessibilityLabel ?: @"";
     if (!visible.length) return NO;
 
-    if ([visible isEqualToString:track.trackTitle] ||
-        [visible isEqualToString:track.name]) return YES;
+    if ([visible isEqualToString:track.trackTitle]) return YES;
 
     NSDictionary *metadata = [track.metadata isKindOfClass:NSDictionary.class]
         ? track.metadata : nil;
