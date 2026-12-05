@@ -316,6 +316,9 @@ static void sgr_presentFortniteEventPage(void) {
     self.backdrop.endPoint = CGPointMake(0.92, 1);
     [self.view.layer insertSublayer:self.backdrop atIndex:0];
 
+    [self installCorruptionFXInView:self.view intensity:1.0];
+
+
     self.soundButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.soundButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.soundButton setTitle:@"♫ SOUND ON" forState:UIControlStateNormal];
@@ -365,6 +368,26 @@ static void sgr_presentFortniteEventPage(void) {
     self.tokenImageView.backgroundColor = [UIColor colorWithRed:0.20 green:0.13 blue:0.045 alpha:1];
     [hero addSubview:self.tokenImageView];
 
+    self.tokenImageView.layer.borderWidth = 1.5;
+    self.tokenImageView.layer.borderColor = [UIColor colorWithRed:0.35 green:0.88 blue:1 alpha:0.82].CGColor;
+    self.tokenImageView.layer.shadowColor = [UIColor colorWithRed:0.25 green:0.70 blue:1 alpha:1].CGColor;
+    self.tokenImageView.layer.shadowRadius = 22;
+    self.tokenImageView.layer.shadowOpacity = 0.85;
+    CABasicAnimation *tokenSpin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.y"];
+    tokenSpin.fromValue = @-0.20;
+    tokenSpin.toValue = @(M_PI * 2.0 - 0.20);
+    tokenSpin.duration = 9.0;
+    tokenSpin.repeatCount = HUGE_VALF;
+    [self.tokenImageView.layer addAnimation:tokenSpin forKey:@"sgr.corrupt.token3D"];
+    CABasicAnimation *tokenFloat = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
+    tokenFloat.fromValue = @-5;
+    tokenFloat.toValue = @5;
+    tokenFloat.duration = 2.4;
+    tokenFloat.autoreverses = YES;
+    tokenFloat.repeatCount = HUGE_VALF;
+    tokenFloat.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [self.tokenImageView.layer addAnimation:tokenFloat forKey:@"sgr.corrupt.tokenFloat"];
+
     UILabel *eyebrow = [self label:@"FORTNITE  /  GENO: OVERRIDE" size:10 weight:UIFontWeightBold color:[UIColor colorWithRed:1 green:0.78 blue:0.38 alpha:1]];
     eyebrow.textAlignment = NSTextAlignmentCenter;
     [hero addSubview:eyebrow];
@@ -374,6 +397,21 @@ static void sgr_presentFortniteEventPage(void) {
     title.textAlignment = NSTextAlignmentCenter;
     [hero addSubview:title];
     title.translatesAutoresizingMaskIntoConstraints = NO;
+
+    CABasicAnimation *titleGlitch = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+    titleGlitch.fromValue = @-2.5;
+    titleGlitch.toValue = @2.5;
+    titleGlitch.duration = 0.075;
+    titleGlitch.autoreverses = YES;
+    titleGlitch.repeatCount = HUGE_VALF;
+    titleGlitch.timeOffset = 0.9;
+    [title.layer addAnimation:titleGlitch forKey:@"sgr.corrupt.titleGlitch"];
+    CABasicAnimation *titleFlicker = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    titleFlicker.values = @[@1.0, @0.76, @1.0, @0.92, @1.0];
+    titleFlicker.keyTimes = @[@0.0, @0.08, @0.13, @0.18, @1.0];
+    titleFlicker.duration = 3.2;
+    titleFlicker.repeatCount = HUGE_VALF;
+    [title.layer addAnimation:titleFlicker forKey:@"sgr.corrupt.titleFlicker"];
 
     UILabel *subtitle = [self label:@"THE ZERO POINT BELONGS TO GENO" size:10 weight:UIFontWeightSemibold color:[UIColor colorWithWhite:1 alpha:0.62]];
     subtitle.textAlignment = NSTextAlignmentCenter;
@@ -555,6 +593,134 @@ static void sgr_presentFortniteEventPage(void) {
     return view;
 }
 
+
+- (void)installCorruptionFXInView:(UIView *)host intensity:(CGFloat)intensity {
+    if (!host || CGRectIsEmpty(host.bounds)) return;
+
+    // Perspective shards: each fragment rotates in 3D space and drifts across the screen.
+    NSUInteger shardCount = (NSUInteger)(17.0 * intensity);
+    for (NSUInteger i = 0; i < shardCount; i++) {
+        CGFloat x = fmod((CGFloat)(i * 83 + 29), MAX(1.0, CGRectGetWidth(host.bounds)));
+        CGFloat y = fmod((CGFloat)(i * 137 + 61), MAX(1.0, CGRectGetHeight(host.bounds)));
+        CGFloat width = 8.0 + (CGFloat)(i % 5) * 5.0;
+        CGFloat height = 18.0 + (CGFloat)(i % 7) * 7.0;
+        UIBezierPath *shape = [UIBezierPath bezierPath];
+        [shape moveToPoint:CGPointMake(width * 0.50, 0)];
+        [shape addLineToPoint:CGPointMake(width, height * 0.36)];
+        [shape addLineToPoint:CGPointMake(width * 0.34, height)];
+        [shape addLineToPoint:CGPointMake(0, height * 0.62)];
+        [shape closePath];
+
+        CAShapeLayer *shard = [CAShapeLayer layer];
+        shard.path = shape.CGPath;
+        shard.bounds = CGRectMake(0, 0, width, height);
+        shard.position = CGPointMake(x, y);
+        shard.fillColor = (i % 3 == 0
+            ? [UIColor colorWithRed:0.16 green:0.82 blue:1 alpha:0.24].CGColor
+            : (i % 3 == 1
+                ? [UIColor colorWithRed:0.72 green:0.24 blue:1 alpha:0.20].CGColor
+                : [UIColor colorWithRed:1 green:0.16 blue:0.35 alpha:0.16].CGColor));
+        shard.strokeColor = [UIColor colorWithWhite:1 alpha:0.30].CGColor;
+        shard.lineWidth = 0.55;
+        shard.opacity = 0.0;
+        [host.layer insertSublayer:shard atIndex:0];
+
+        CATransform3D a = CATransform3DIdentity;
+        a.m34 = -1.0 / 420.0;
+        a = CATransform3DRotate(a, -0.7, 1, 0, 0);
+        a = CATransform3DRotate(a, 0.45, 0, 1, 0);
+        CATransform3D b = CATransform3DIdentity;
+        b.m34 = -1.0 / 420.0;
+        b = CATransform3DRotate(b, 2.6, 1, 0, 0);
+        b = CATransform3DRotate(b, -2.1, 0, 1, 0);
+        CATransform3D c = CATransform3DIdentity;
+        c.m34 = -1.0 / 420.0;
+        c = CATransform3DRotate(c, 5.0, 1, 0, 0);
+        c = CATransform3DRotate(c, 3.7, 0, 1, 0);
+        CAKeyframeAnimation *rotation = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
+        rotation.values = @[[NSValue valueWithCATransform3D:a],
+                            [NSValue valueWithCATransform3D:b],
+                            [NSValue valueWithCATransform3D:c],
+                            [NSValue valueWithCATransform3D:a]];
+        rotation.duration = 5.5 + (i % 6) * 0.8;
+        rotation.repeatCount = HUGE_VALF;
+        rotation.calculationMode = kCAAnimationCubic;
+        rotation.timeOffset = (CFTimeInterval)i * 0.31;
+        [shard addAnimation:rotation forKey:@"sgr.corrupt.shard3D"];
+
+        CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"position.y"];
+        drift.fromValue = @(y + 45.0);
+        drift.toValue = @(y - 65.0);
+        drift.duration = 6.0 + (i % 5);
+        drift.repeatCount = HUGE_VALF;
+        drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+        [shard addAnimation:drift forKey:@"sgr.corrupt.shardDrift"];
+
+        CAKeyframeAnimation *flicker = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
+        flicker.values = @[@0.0, @(0.32 * intensity), @0.08, @(0.48 * intensity), @0.0];
+        flicker.duration = 2.2 + (i % 4) * 0.45;
+        flicker.repeatCount = HUGE_VALF;
+        flicker.timeOffset = (CFTimeInterval)i * 0.17;
+        [shard addAnimation:flicker forKey:@"sgr.corrupt.shardFlicker"];
+    }
+
+    // Horizontal data-tear bands snap across the interface at irregular intervals.
+    for (NSUInteger i = 0; i < 5; i++) {
+        CALayer *tear = [CALayer layer];
+        CGFloat width = CGRectGetWidth(host.bounds) * (0.22 + 0.09 * (i % 4));
+        CGFloat height = 1.0 + (i % 3);
+        tear.bounds = CGRectMake(0, 0, width, height);
+        tear.position = CGPointMake(-width, 90 + i * 117);
+        tear.backgroundColor = (i % 2 == 0
+            ? [UIColor colorWithRed:0.10 green:0.86 blue:1 alpha:0.68].CGColor
+            : [UIColor colorWithRed:1 green:0.12 blue:0.42 alpha:0.62].CGColor);
+        [host.layer insertSublayer:tear atIndex:0];
+        CAKeyframeAnimation *tearMove = [CAKeyframeAnimation animationWithKeyPath:@"position.x"];
+        tearMove.values = @[@(-width), @(CGRectGetWidth(host.bounds) * 0.40), @(-width * 0.2), @(CGRectGetWidth(host.bounds) + width)];
+        tearMove.keyTimes = @[@0.0, @0.12, @0.18, @0.30];
+        tearMove.duration = 4.0 + i * 0.83;
+        tearMove.repeatCount = HUGE_VALF;
+        tearMove.timeOffset = i * 0.61;
+        [tear addAnimation:tearMove forKey:@"sgr.corrupt.dataTear"];
+        CABasicAnimation *tearOpacity = [CABasicAnimation animationWithKeyPath:@"opacity"];
+        tearOpacity.fromValue = @0.0;
+        tearOpacity.toValue = @0.75;
+        tearOpacity.duration = 0.10;
+        tearOpacity.autoreverses = YES;
+        tearOpacity.repeatCount = HUGE_VALF;
+        [tear addAnimation:tearOpacity forKey:@"sgr.corrupt.tearFlash"];
+    }
+
+    // A faint perspective grid gives the page a fractured simulation-chamber floor.
+    CAShapeLayer *grid = [CAShapeLayer layer];
+    UIBezierPath *gridPath = [UIBezierPath bezierPath];
+    CGFloat width = CGRectGetWidth(host.bounds);
+    CGFloat height = CGRectGetHeight(host.bounds);
+    for (NSUInteger i = 0; i < 13; i++) {
+        CGFloat x = width * ((CGFloat)i / 12.0);
+        [gridPath moveToPoint:CGPointMake(width * 0.5, height * 0.48)];
+        [gridPath addLineToPoint:CGPointMake(x, height)];
+    }
+    for (NSUInteger i = 0; i < 8; i++) {
+        CGFloat y = height * (0.57 + 0.43 * ((CGFloat)i / 7.0));
+        [gridPath moveToPoint:CGPointMake(0, y)];
+        [gridPath addLineToPoint:CGPointMake(width, y)];
+    }
+    grid.path = gridPath.CGPath;
+    grid.fillColor = UIColor.clearColor.CGColor;
+    grid.strokeColor = [UIColor colorWithRed:0.22 green:0.72 blue:1 alpha:0.12].CGColor;
+    grid.lineWidth = 0.65;
+    [host.layer insertSublayer:grid atIndex:0];
+
+    CABasicAnimation *gridPulse = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    gridPulse.fromValue = @0.18;
+    gridPulse.toValue = @0.78;
+    gridPulse.duration = 3.6;
+    gridPulse.autoreverses = YES;
+    gridPulse.repeatCount = HUGE_VALF;
+    [grid addAnimation:gridPulse forKey:@"sgr.corrupt.gridPulse"];
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     self.backdrop.frame = self.view.bounds;
@@ -704,6 +870,8 @@ static void sgr_presentFortniteEventPage(void) {
     eventBackdrop.startPoint = CGPointMake(0.5, 0);
     eventBackdrop.endPoint = CGPointMake(0.5, 1);
     [overlay.layer addSublayer:eventBackdrop];
+    [self installCorruptionFXInView:overlay intensity:1.35];
+
 
     UIView *horizon = [UIView new];
     horizon.translatesAutoresizingMaskIntoConstraints = NO;
@@ -730,6 +898,24 @@ static void sgr_presentFortniteEventPage(void) {
     innerRing.alpha = 0.0;
     [overlay addSubview:innerRing];
 
+    CATransform3D ringPerspective = CATransform3DIdentity;
+    ringPerspective.m34 = -1.0 / 500.0;
+    ringPerspective = CATransform3DRotate(ringPerspective, 0.92, 1, 0, 0);
+    ring.layer.transform = ringPerspective;
+    innerRing.layer.transform = CATransform3DRotate(ringPerspective, -0.55, 0, 1, 0);
+    CABasicAnimation *outerRotation = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    outerRotation.fromValue = @0;
+    outerRotation.toValue = @(M_PI * 2.0);
+    outerRotation.duration = 18.0;
+    outerRotation.repeatCount = HUGE_VALF;
+    [ring.layer addAnimation:outerRotation forKey:@"sgr.corrupt.portalSpin"];
+    CABasicAnimation *innerRotation = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    innerRotation.fromValue = @0;
+    innerRotation.toValue = @(-M_PI * 2.0);
+    innerRotation.duration = 11.0;
+    innerRotation.repeatCount = HUGE_VALF;
+    [innerRing.layer addAnimation:innerRotation forKey:@"sgr.corrupt.portalCounterSpin"];
+
     self.eventCoreView = horizon;
     self.eventTokenView = [[UIImageView alloc] initWithImage:self.tokenImageView.image];
     self.eventTokenView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -738,6 +924,16 @@ static void sgr_presentFortniteEventPage(void) {
     self.eventTokenView.alpha = 0.0;
     self.eventTokenView.transform = CGAffineTransformMakeScale(0.35, 0.35);
     [overlay addSubview:self.eventTokenView];
+
+    CATransform3D tokenPerspective = CATransform3DIdentity;
+    tokenPerspective.m34 = -1.0 / 380.0;
+    self.eventTokenView.layer.transform = tokenPerspective;
+    CABasicAnimation *liveTokenSpin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.y"];
+    liveTokenSpin.fromValue = @0;
+    liveTokenSpin.toValue = @(M_PI * 2.0);
+    liveTokenSpin.duration = 4.5;
+    liveTokenSpin.repeatCount = HUGE_VALF;
+    [self.eventTokenView.layer addAnimation:liveTokenSpin forKey:@"sgr.corrupt.liveToken3D"];
 
     UILabel *phase = [self label:@"INCOMING TRANSMISSION // THE SEVEN" size:10 weight:UIFontWeightBlack color:[UIColor colorWithRed:1 green:0.78 blue:0.35 alpha:1]];
     phase.textAlignment = NSTextAlignmentCenter;
