@@ -273,21 +273,47 @@ static void appleMusicFavoriteStar(UIView *host) {
     if (host.subviews.lastObject != star) [host bringSubviewToFront:star];
 }
 
+static char kToggleLayoutKey;
+
+static void suppressToggleArtwork(UIView *button, SGRGlyphView *glyph) {
+    static Class icon, lottie;
+    if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
+    if (!lottie) lottie = NSClassFromString(@"Lottie.LottieAnimationView");
+
+    SGForEachView(button, ^(UIView *view) {
+        if (view == button || view == glyph) return;
+        BOOL nativeGlyph = [view isKindOfClass:UIImageView.class] ||
+                           (icon && [view isKindOfClass:icon]);
+        BOOL nativeAnimation = (lottie && [view isKindOfClass:lottie]) ||
+                               [NSStringFromClass(view.class) containsString:@"LottieAnimationView"];
+        if (!nativeGlyph && !nativeAnimation) return;
+
+        // Unlike setting hidden/alpha once, SGRSuppress keeps Spotify from
+        // fading its original glyph back in during a later animation pass.
+        SGRSuppress(view);
+    });
+}
+
 static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void *key, NSString *symbol) {
     if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
     UIView *button = SGRFindByIdentifier(host, identifier, key);
     if (!button) return;
 
     SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
-    // Spotify recreates/animates its native toggle artwork after a tap. Hide every
-    // descendant except Taurus' replacement, not just known image/Lottie classes.
-    SGForEachView(button, ^(UIView *view) {
-        if (view == button || view == glyph) return;
-        view.hidden = YES;
-        view.alpha = 0;
-        view.userInteractionEnabled = NO;
-        view.accessibilityElementsHidden = YES;
-    });
+
+    // Spotify can rebuild the Encore icon after the parent controller lays out.
+    // Watch the actual button so each later layout re-suppresses newly-created art.
+    if (![objc_getAssociatedObject(button, &kToggleLayoutKey) boolValue]) {
+        objc_setAssociatedObject(button, &kToggleLayoutKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        __weak SGRGlyphView *weakGlyph = glyph;
+        BOOL watching = SGRObserveLayout(button, ^(UIView *laidOut) {
+            SGRGlyphView *currentGlyph = weakGlyph;
+            if (currentGlyph) suppressToggleArtwork(laidOut, currentGlyph);
+        });
+        if (!watching) SGLog(@"apple music controls: could not observe %@ layout; persistent glyph suppression remains active", identifier);
+    }
+
+    suppressToggleArtwork(button, glyph);
 
     // Keep Spotify's button itself untouched so shuffle/repeat still work normally.
     glyph.tintColor = appleMusicControlSelected(button) ? (SGRAccentColor() ?: SGRPrimary()) : SGRSecondary();
@@ -348,22 +374,6 @@ static void appleMusicArrangeControls(UIView *host) {
     });
 }
 %end
-
-static void scheduleAppleMusicToggleRefresh(UIView *host) {
-    if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
-    __weak UIView *weakHost = host;
-    // Spotify can recreate native toggle artwork after its own animation/layout pass.
-    const NSTimeInterval delays[] = {0.05, 0.16, 0.35, 0.70};
-    for (NSUInteger i = 0; i < sizeof(delays) / sizeof(delays[0]); i++) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delays[i] * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            UIView *currentHost = weakHost;
-            if (!currentHost.window || SGAppearanceModeStored() != SGAppearanceModeAppleMusic) return;
-            appleMusicToggleGlyph(currentHost, @"Components.UI.ShuffleButton", &kShuffleKey, @"shuffle");
-            appleMusicToggleGlyph(currentHost, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
-        });
-    }
-}
 
 %hook _TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit
 - (void)viewDidLayoutSubviews {
