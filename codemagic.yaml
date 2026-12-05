@@ -58,7 +58,7 @@ workflows:
           chmod +x harness/pitch/build.sh
           ./harness/pitch/build.sh
           harness/pitch/build/pitch | tee /tmp/taurus-pitch-test.log
-          if grep -E 'pull varispeed rate 1\\.35.*(underruns [1-9]|failures [1-9]|last error -?[1-9])' /tmp/taurus-pitch-test.log; then
+          if grep -E 'pull varispeed rate 1\.35.*(underruns [1-9]|failures [1-9]|last error -?[1-9])' /tmp/taurus-pitch-test.log; then
             echo "Varispeed failed the 1.35x regression test"
             exit 1
           fi
