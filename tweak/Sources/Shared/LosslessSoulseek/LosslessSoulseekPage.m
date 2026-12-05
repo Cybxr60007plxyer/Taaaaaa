@@ -320,7 +320,7 @@
     if (self.activeTab == SGLosslessSoulseekTabSearch) {
         title = section == 0 ? @"QUICK GRAB" : @"SOULSEEK CANDIDATES";
     } else if (self.activeTab == SGLosslessSoulseekTabRules) {
-        title = section == 0 ? @"LOSSLESS STREAMING & RULES" : @"LOCAL FILES & ACCOUNT";
+        title = section == 0 ? @"PLAYBACK & DOWNLOAD RULES" : @"LOCAL FILES & ACCOUNT";
     } else {
         title = section == 0 ? @"ACTIVE & RECENT TRANSFERS" : @"LOCAL FILES LIBRARY";
     }
@@ -361,7 +361,7 @@
         return section == 0 ? 1 : MAX(1, (NSInteger)self.searchResults.count);
     }
     if (self.activeTab == SGLosslessSoulseekTabRules) {
-        return section == 0 ? 4 : 2;
+        return section == 0 ? 5 : 2;
     }
     return section == 0 ? MAX(1, (NSInteger)mgr.transfers.count) : MAX(1, (NSInteger)mgr.localLosslessFiles.count);
 }
@@ -427,20 +427,23 @@
     if (self.activeTab == SGLosslessSoulseekTabRules) {
         if (indexPath.section == 0) {
             if (indexPath.row == 0) {
+                cell.textLabel.text = @"Local playback replacement";
+                cell.detailTextLabel.text = SGLosslessPlaying() ? @"Active · local lossless audio is replacing Spotify" : (mgr.localLosslessFiles.count ? @"Waiting for a matching track and audio alignment" : @"No local lossless files available yet");
+            } else if (indexPath.row == 1) {
                 cell.textLabel.text = @"Include FLAC downloads";
                 cell.detailTextLabel.text = mgr.preferFLAC ? @"FLAC results are eligible" : @"FLAC results are filtered out";
                 UISwitch *sw = [UISwitch new];
                 sw.on = mgr.preferFLAC;
                 [sw addTarget:self action:@selector(togglePreferFLAC:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = sw;
-            } else if (indexPath.row == 1) {
+            } else if (indexPath.row == 2) {
                 cell.textLabel.text = @"Include M4A lossless downloads";
                 cell.detailTextLabel.text = mgr.preferALAC ? @"M4A results with lossless metadata are eligible" : @"M4A results are filtered out";
                 UISwitch *sw = [UISwitch new];
                 sw.on = mgr.preferALAC;
                 [sw addTarget:self action:@selector(togglePreferALAC:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = sw;
-            } else if (indexPath.row == 2) {
+            } else if (indexPath.row == 3) {
                 cell.textLabel.text = @"Link downloaded files to tracks";
                 cell.detailTextLabel.text = mgr.autoSwapWhenDownloaded ? @"Matching files are linked for automatic replacement" : @"Files stay in the local library only";
                 UISwitch *sw = [UISwitch new];
@@ -448,8 +451,8 @@
                 [sw addTarget:self action:@selector(toggleAutoSwap:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = sw;
             } else {
-                cell.textLabel.text = @"Minimum Bit Depth";
-                cell.detailTextLabel.text = [NSString stringWithFormat:@"%ld-bit target (tap to switch 16 / 24)", (long)mgr.minimumBitDepth];
+                cell.textLabel.text = @"Minimum bit depth";
+                cell.detailTextLabel.text = [NSString stringWithFormat:@"%ld-bit minimum for search results", (long)mgr.minimumBitDepth];
                 cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             }
             return cell;
@@ -539,7 +542,7 @@
     }
 
     if (self.activeTab == SGLosslessSoulseekTabRules) {
-        if (indexPath.section == 0 && indexPath.row == 3) {
+        if (indexPath.section == 0 && indexPath.row == 4) {
             mgr.minimumBitDepth = (mgr.minimumBitDepth == 24) ? 16 : 24;
             [tableView reloadData];
         } else if (indexPath.section == 1 && indexPath.row == 0) {
