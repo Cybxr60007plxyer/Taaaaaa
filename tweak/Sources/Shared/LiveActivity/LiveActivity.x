@@ -162,7 +162,9 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
     }
 
     BOOL panel = view == SGLiveActivityPanel;
-    NSString *title = panel ? track.trackTitle : @"", *artist = panel ? track.artistName ?: @"" : @"";
+    // The home-screen lyrics widget also reads these fields when the Live Activity shows lyrics or queue.
+    NSString *title = track.trackTitle ?: @"";
+    NSString *artist = track.artistName ?: @"";
     BOOL shuffle = panel && state.options.shufflingContext;
     NSInteger repeatMode = panel ? repeatModeOf(state.options) : 0;
     NSInteger tab = panel ? sg_tab : 0;
