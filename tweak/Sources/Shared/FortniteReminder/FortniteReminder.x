@@ -83,6 +83,7 @@ static NSData *sgr_fortniteAudioData(NSUInteger kind) {
 @class SGRFortniteEventViewController;
 
 @interface SGRFortniteNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
+@property (nonatomic, weak) id<UNUserNotificationCenterDelegate> previousDelegate;
 + (instancetype)sharedDelegate;
 @end
 
@@ -148,15 +149,11 @@ static void sgr_presentFortniteEventPage(void) {
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
-    if ([notification.request.identifier isEqualToString:kSGRFortniteReminderID]) {
-        if (@available(iOS 14.0, *)) {
-            completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList | UNNotificationPresentationOptionSound);
-        } else {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-            completionHandler(UNNotificationPresentationOptionAlert | UNNotificationPresentationOptionSound);
-#pragma clang diagnostic pop
-        }
+    id<UNUserNotificationCenterDelegate> previous = self.previousDelegate;
+    if (previous && [previous respondsToSelector:_cmd]) {
+        [previous userNotificationCenter:center willPresentNotification:notification withCompletionHandler:^(UNNotificationPresentationOptions options) {
+            completionHandler(options);
+        }];
         return;
     }
     if (@available(iOS 14.0, *)) {
@@ -175,7 +172,14 @@ static void sgr_presentFortniteEventPage(void) {
     if ([response.notification.request.identifier isEqualToString:kSGRFortniteReminderID]) {
         sgr_presentFortniteEventPage();
     }
-    if (completionHandler) completionHandler();
+    id<UNUserNotificationCenterDelegate> previous = self.previousDelegate;
+    if (previous && [previous respondsToSelector:_cmd]) {
+        [previous userNotificationCenter:center didReceiveNotificationResponse:response withCompletionHandler:^{
+            if (completionHandler) completionHandler();
+        }];
+    } else if (completionHandler) {
+        completionHandler();
+    }
 }
 
 @end
@@ -191,6 +195,10 @@ static void sgr_presentFortniteEventPage(void) {
 @property (nonatomic, strong) UIButton *soundButton;
 @property (nonatomic, strong) AVAudioPlayer *ambiencePlayer;
 @property (nonatomic, strong) AVAudioPlayer *effectPlayer;
+@property (nonatomic, copy) AVAudioSessionCategory previousAudioCategory;
+@property (nonatomic, copy) AVAudioSessionMode previousAudioMode;
+@property (nonatomic, assign) AVAudioSessionCategoryOptions previousAudioOptions;
+@property (nonatomic, assign) BOOL hasSavedAudioSession;
 @property (nonatomic, assign) BOOL soundEnabled;
 @property (nonatomic, assign) BOOL eventSoundPlayed;
 @property (nonatomic, assign) NSInteger lastSoundCountdownSecond;
@@ -432,7 +440,8 @@ static void sgr_presentFortniteEventPage(void) {
         });
     }] resume];
 
-    self.countdownTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(updateCountdown) userInfo:nil repeats:YES];
+    self.countdownTimer = [NSTimer timerWithTimeInterval:1.0 target:self selector:@selector(updateCountdown) userInfo:nil repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:self.countdownTimer forMode:NSRunLoopCommonModes];
 }
 
 - (UILabel *)label:(NSString *)text size:(CGFloat)size weight:(UIFontWeight)weight color:(UIColor *)color {
@@ -480,6 +489,12 @@ static void sgr_presentFortniteEventPage(void) {
     if (!self.soundEnabled) return;
     NSError *sessionError = nil;
     AVAudioSession *audioSession = [AVAudioSession sharedInstance];
+    if (!self.hasSavedAudioSession) {
+        self.previousAudioCategory = audioSession.category;
+        self.previousAudioMode = audioSession.mode;
+        self.previousAudioOptions = audioSession.categoryOptions;
+        self.hasSavedAudioSession = YES;
+    }
     BOOL categorySet = [audioSession setCategory:AVAudioSessionCategoryPlayback
                                      withOptions:AVAudioSessionCategoryOptionMixWithOthers
                                            error:&sessionError];
@@ -549,6 +564,20 @@ static void sgr_presentFortniteEventPage(void) {
     [self.effectPlayer stop];
     self.ambiencePlayer = nil;
     self.effectPlayer = nil;
+    if (self.hasSavedAudioSession) {
+        NSError *restoreError = nil;
+        AVAudioSession *audioSession = [AVAudioSession sharedInstance];
+        BOOL restored = [audioSession setCategory:self.previousAudioCategory
+                                             mode:self.previousAudioMode
+                                          options:self.previousAudioOptions
+                                            error:&restoreError];
+        if (!restored) {
+            NSLog(@"[Taurus FortniteReminder] Audio session restore failed: %@", restoreError);
+        } else {
+            NSLog(@"[Taurus FortniteReminder] Previous audio session restored");
+        }
+        self.hasSavedAudioSession = NO;
+    }
 }
 
 - (void)updateCountdown {
@@ -633,7 +662,11 @@ static void sgr_scheduleFortniteReminderTest(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
-        center.delegate = [SGRFortniteNotificationDelegate sharedDelegate];
+        SGRFortniteNotificationDelegate *delegate = [SGRFortniteNotificationDelegate sharedDelegate];
+        if (center.delegate != delegate) {
+            delegate.previousDelegate = center.delegate;
+            center.delegate = delegate;
+        }
         [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings * _Nonnull settings) {
             if (settings.authorizationStatus == UNAuthorizationStatusAuthorized ||
                 settings.authorizationStatus == UNAuthorizationStatusProvisional) {
