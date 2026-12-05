@@ -572,15 +572,27 @@ static void SGNOVAAPIRequest(NSString *method, NSURL *url, NSString *authorizati
     if (contentType) [request setValue:contentType forHTTPHeaderField:@"Content-Type"];
     request.HTTPBody = body;
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        completion(data, [response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response : nil, error);
+        NSHTTPURLResponse *httpResponse = [response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response : nil;
+        if (!completion) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(data, httpResponse, error);
+        });
     }];
     [task resume];
 }
 
 static NSString *SGNOVAAPIError(NSData *data, NSHTTPURLResponse *response, NSError *error) {
     if (error) return error.localizedDescription ?: @"Network request failed";
-    id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil] : nil;
-    NSString *message = [json isKindOfClass:NSDictionary.class] ? (json[@"error"][@"message"] ?: json[@"message"]) : nil;
+    id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    NSString *message = nil;
+    if ([json isKindOfClass:NSDictionary.class]) {
+        id errorObject = json[@"error"];
+        if ([errorObject isKindOfClass:NSDictionary.class] && [errorObject[@"message"] isKindOfClass:NSString.class]) {
+            message = errorObject[@"message"];
+        } else if ([json[@"message"] isKindOfClass:NSString.class]) {
+            message = json[@"message"];
+        }
+    }
     if (response.statusCode == 401) return @"Spotify rejected the session token. Reopen Spotify and try again.";
     if (response.statusCode == 403) return @"Spotify denied playlist access. This session may not have playlist editing permission.";
     if (response.statusCode == 429) return @"Spotify rate-limited the playlist request. Wait a moment and try again.";
@@ -588,9 +600,18 @@ static NSString *SGNOVAAPIError(NSData *data, NSHTTPURLResponse *response, NSErr
 }
 
 static UIImage *SGNOVACoverImage(NSString *title) {
+    if (!NSThread.isMainThread) {
+        __block UIImage *image = nil;
+        dispatch_sync(dispatch_get_main_queue(), ^{ image = SGNOVACoverImage(title); });
+        return image;
+    }
     CGSize size = CGSizeMake(640, 640);
     UIGraphicsBeginImageContextWithOptions(size, YES, 1);
     CGContextRef context = UIGraphicsGetCurrentContext();
+    if (!context) {
+        UIGraphicsEndImageContext();
+        return nil;
+    }
     CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
     NSArray *colors = @[(id)[UIColor colorWithRed:0.37 green:0.17 blue:0.78 alpha:1].CGColor,
                         (id)[UIColor colorWithRed:0.07 green:0.05 blue:0.19 alpha:1].CGColor];
@@ -605,7 +626,8 @@ static UIImage *SGNOVACoverImage(NSString *title) {
     [rings stroke];
     NSDictionary *eyebrow = @{NSFontAttributeName:[UIFont systemFontOfSize:22 weight:UIFontWeightBold], NSForegroundColorAttributeName:[UIColor colorWithWhite:1 alpha:0.78], NSKernAttributeName:@5};
     [@"TAURUS  /  NOVA" drawInRect:CGRectMake(48, 430, 540, 38) withAttributes:eyebrow];
-    NSString *safeTitle = title.length > 28 ? [[title substringToIndex:27] stringByAppendingString:@"…"] : title;
+    NSString *displayTitle = [title isKindOfClass:NSString.class] ? title : @"NOVA Mix";
+    NSString *safeTitle = displayTitle.length > 28 ? [[displayTitle substringToIndex:27] stringByAppendingString:@"…"] : displayTitle;
     NSDictionary *headline = @{NSFontAttributeName:[UIFont systemFontOfSize:48 weight:UIFontWeightBlack], NSForegroundColorAttributeName:UIColor.whiteColor};
     [safeTitle drawInRect:CGRectMake(48, 475, 540, 120) withAttributes:headline];
     UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
@@ -614,7 +636,9 @@ static UIImage *SGNOVACoverImage(NSString *title) {
 }
 
 static void SGNOVAUploadCover(NSString *playlistID, NSString *authorization, NSString *title, void (^done)(BOOL)) {
+    if (!playlistID.length || !authorization.length) { if (done) done(NO); return; }
     UIImage *image = SGNOVACoverImage(title);
+    if (!image) { if (done) done(NO); return; }
     NSData *jpeg = UIImageJPEGRepresentation(image, 0.78);
     if (!jpeg.length || jpeg.length > 256 * 1024) { if (done) done(NO); return; }
     NSString *encoded = [jpeg base64EncodedStringWithOptions:0];
@@ -657,8 +681,9 @@ static void SGNOVACreateSpotifyPlaylist(NSString *title, NSString *description, 
             completion(nil, SGNOVAAPIError(data, response, error));
             return;
         }
-        NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        NSString *playlistID = [json[@"id"] isKindOfClass:NSString.class] ? json[@"id"] : nil;
+        id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        NSDictionary *playlist = [json isKindOfClass:NSDictionary.class] ? json : nil;
+        NSString *playlistID = [playlist[@"id"] isKindOfClass:NSString.class] ? playlist[@"id"] : nil;
         if (!playlistID.length) { completion(nil, @"Spotify did not return a playlist ID"); return; }
         SGNOVAAddTracksToPlaylist(playlistID, uris, authorization, title, completion);
     });
@@ -676,8 +701,11 @@ static void SGNOVASearchPlaylistTrack(NSArray<NSDictionary<NSString *, NSString 
                               [NSURLQueryItem queryItemWithName:@"limit" value:@"1"]];
     SGNOVAAPIRequest(@"GET", components.URL, authorization, nil, nil, ^(NSData *data, NSHTTPURLResponse *response, NSError *error) {
         if (!error && response.statusCode >= 200 && response.statusCode < 300) {
-            NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-            NSDictionary *first = [json[@"tracks"][@"items"] isKindOfClass:NSArray.class] ? [json[@"tracks"][@"items"] firstObject] : nil;
+            id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            NSDictionary *root = [json isKindOfClass:NSDictionary.class] ? json : nil;
+            NSDictionary *trackContainer = [root[@"tracks"] isKindOfClass:NSDictionary.class] ? root[@"tracks"] : nil;
+            NSArray *items = [trackContainer[@"items"] isKindOfClass:NSArray.class] ? trackContainer[@"items"] : nil;
+            NSDictionary *first = [items.firstObject isKindOfClass:NSDictionary.class] ? items.firstObject : nil;
             NSString *uri = [first[@"uri"] isKindOfClass:NSString.class] ? first[@"uri"] : nil;
             if (uri.length && ![uris containsObject:uri]) [uris addObject:uri];
         }
