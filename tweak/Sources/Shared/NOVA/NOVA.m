@@ -1,6 +1,7 @@
 #import "NOVA.h"
 #import "Settings/SGModPage.h"
 #import <AVFoundation/AVFoundation.h>
+#include <string.h>
 
 static NSString * const SGNOVAVoiceEnabledKey = @"spotifyglass.nova.voice.enabled";
 static NSString * const SGNOVAModelFilename = @"LFM2.5-1.2B-Instruct-Q4_K_M.gguf";
