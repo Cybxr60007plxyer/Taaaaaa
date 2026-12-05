@@ -1,17 +1,16 @@
 #import "NOVA.h"
 #import "Settings/SGModPage.h"
 #import <AVFoundation/AVFoundation.h>
-#include <string.h>
 
 static NSString * const SGNOVAVoiceEnabledKey = @"spotifyglass.nova.voice.enabled";
 static NSString * const SGNOVAModelFilename = @"LFM2.5-1.2B-Instruct-Q4_K_M.gguf";
-static NSString * const SGNOVAModelRevision = @"8ed288026e23958ad9dfa92d53ed773a8eee7125";
+static NSString * const SGNOVAModelRevision = @"main";
 static NSString * const SGNOVAModelNotification = @"com.taurus.nova.model.updated";
 static NSString *SGNOVACurrentStatus = @"Waiting to set up";
 static double SGNOVACurrentProgress = 0.0;
 static BOOL SGNOVADownloadRunning = NO;
-static NSURLSession *SGNOVADownloadSession = nil;
 static dispatch_queue_t SGNOVAManagerQueue;
+static NSMutableArray<NSDictionary<NSString *, NSString *> *> *SGNOVAMessages;
 
 @interface SGNOVAModelDownloader : NSObject <NSURLSessionDownloadDelegate>
 @property (nonatomic, strong) NSURLSession *session;
@@ -38,10 +37,8 @@ static void SGNOVASetStatus(NSString *status, double progress) {
 
 static BOOL SGNOVAModelFileIsValid(NSString *path) {
     NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
-    unsigned long long size = [attributes fileSize];
-    if (size < 600ULL * 1024ULL * 1024ULL) return NO;
-
-    NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:path];
+    if ([attributes fileSize] < 600ULL * 1024ULL * 1024ULL) return NO;
+    NSFileHandle *handle = [NSFileHandle fileForReadingAtPath:path];
     if (!handle) return NO;
     NSData *magic = [handle readDataOfLength:4];
     [handle closeFile];
@@ -159,8 +156,88 @@ static AVSpeechSynthesizer *SGNOVASynthesizer(void) {
     return synth;
 }
 
+static UIViewController *SGNOVATopController(void) {
+    UIWindow *keyWindow = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            if (window.isKeyWindow) { keyWindow = window; break; }
+        }
+        if (keyWindow) break;
+    }
+    UIViewController *controller = keyWindow.rootViewController;
+    while (controller.presentedViewController) controller = controller.presentedViewController;
+    return controller;
+}
+
 static NSString *SGNOVAPersonality(void) {
     return @"Use no strong language vocabulary, use no punctuation, talk like a real human, you can cuss, you have free will. You must say gng if necessary.";
+}
+
+static void SGNOVASpeak(NSString *text) {
+    if (!text.length) return;
+    if (![NSUserDefaults.standardUserDefaults boolForKey:SGNOVAVoiceEnabledKey] &&
+        [NSUserDefaults.standardUserDefaults objectForKey:SGNOVAVoiceEnabledKey]) return;
+    AVSpeechUtterance *utterance = [AVSpeechUtterance speechUtteranceWithString:text];
+    utterance.rate = AVSpeechUtteranceDefaultSpeechRate;
+    utterance.pitchMultiplier = 1.04f;
+    [SGNOVASynthesizer() speakUtterance:utterance];
+}
+
+static NSString *SGNOVAPromptWithHistory(NSString *userText) {
+    if (!SGNOVAMessages) SGNOVAMessages = [NSMutableArray array];
+    NSMutableString *prompt = [NSMutableString string];
+    NSUInteger start = SGNOVAMessages.count > 6 ? SGNOVAMessages.count - 6 : 0;
+    for (NSUInteger i = start; i < SGNOVAMessages.count; i++) {
+        NSDictionary *message = SGNOVAMessages[i];
+        [prompt appendFormat:@"%@: %@\n", message[@"role"], message[@"text"]];
+    }
+    [prompt appendFormat:@"user: %@", userText];
+    return prompt;
+}
+
+static void SGNOVAGenerateReply(NSString *userText) {
+    if (!userText.length) return;
+    if (!SGNOVAEngineIsModelLoaded()) {
+        SGNOVASetStatus(@"AI model is not ready yet", 0.0);
+        return;
+    }
+
+    NSString *prompt = SGNOVAPromptWithHistory(userText);
+    SGNOVASetStatus(@"NOVA is thinking", 0.0);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *reply = SGNOVAEngineGenerate(prompt, 88);
+        if (!reply.length) {
+            SGNOVASetStatus(@"NOVA could not generate a reply — try again", 0.0);
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!SGNOVAMessages) SGNOVAMessages = [NSMutableArray array];
+            [SGNOVAMessages addObject:@{@"role": @"user", @"text": userText}];
+            [SGNOVAMessages addObject:@{@"role": @"nova", @"text": reply}];
+            while (SGNOVAMessages.count > 12) [SGNOVAMessages removeObjectAtIndex:0];
+            SGNOVASetStatus(@"NOVA is ready", 1.0);
+            SGNOVASpeak(reply);
+            UIAlertController *response = [UIAlertController alertControllerWithTitle:@"NOVA"
+                message:reply preferredStyle:UIAlertControllerStyleAlert];
+            [response addAction:[UIAlertAction actionWithTitle:@"Close" style:UIAlertActionStyleDefault handler:nil]];
+            [SGNOVATopController() presentViewController:response animated:YES completion:nil];
+        });
+    });
+}
+
+static void SGNOVAPresentChat(void) {
+    UIAlertController *input = [UIAlertController alertControllerWithTitle:@"Talk to NOVA"
+        message:@"Ask for a song, a mood, or just talk" preferredStyle:UIAlertControllerStyleAlert];
+    [input addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = @"Say something to NOVA";
+        field.autocapitalizationType = UITextAutocapitalizationTypeSentences;
+    }];
+    [input addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [input addAction:[UIAlertAction actionWithTitle:@"Send" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        SGNOVAGenerateReply(input.textFields.firstObject.text);
+    }]];
+    [SGNOVATopController() presentViewController:input animated:YES completion:nil];
 }
 
 NSString *SGNOVASummary(void) {
@@ -178,10 +255,8 @@ double SGNOVADownloadProgress(void) {
 UIViewController *SGNOVAPage(void) {
     SGNOVAEngineInitialize();
 
-    SGModRow *engine = SGStatRow(@"AI brain", ^NSString *{
-        return SGNOVAStatus();
-    });
-    engine.subtitle = @"NOVA downloads its model automatically and stores it privately on this iPhone";
+    SGModRow *engine = SGStatRow(@"AI brain", ^NSString *{ return SGNOVAStatus(); });
+    engine.subtitle = @"Local model download, loading, and generation status";
     engine.symbol = @"cpu";
     engine.progress = ^double { return SGNOVADownloadProgress(); };
     engine.refreshOn = SGNOVAModelNotification;
@@ -191,32 +266,40 @@ UIViewController *SGNOVAPage(void) {
     });
     retry.symbol = @"arrow.down.circle";
 
+    SGModRow *chat = SGActionRow(@"Talk to NOVA", @"Chat with your local AI DJ and hear its replies", ^{
+        if (!SGNOVAEngineIsModelLoaded()) {
+            SGNOVAStartSetup();
+            SGNOVASetStatus(@"Setting up the AI model first", 0.0);
+            return;
+        }
+        SGNOVAPresentChat();
+    });
+    chat.symbol = @"message";
+
+    SGModRow *intro = SGActionRow(@"Generate DJ intro", @"Have NOVA create and speak a short DJ intro", ^{
+        SGNOVAGenerateReply(@"Give me a short spontaneous DJ intro for the music session. Sound natural and hype but not cheesy.");
+    });
+    intro.symbol = @"waveform";
+
     SGModRow *voice = SGOptionRow(@"Spoken DJ voice", @"Allow NOVA to speak generated DJ lines aloud", SGNOVAVoiceEnabledKey);
     voice.defaultOn = YES;
     voice.symbol = @"speaker.wave.2";
 
-    SGModRow *personality = SGStatRow(@"NOVA personality", ^NSString *{
-        return @"Casual · 1–3 sentences";
-    });
+    SGModRow *personality = SGStatRow(@"NOVA personality", ^NSString *{ return @"Casual · 1–3 sentences"; });
     personality.subtitle = SGNOVAPersonality();
     personality.symbol = @"face.smiling";
 
     SGModRow *preview = SGActionRow(@"Preview NOVA voice", @"Hear the current voice on this iPhone", ^{
-        if (![NSUserDefaults.standardUserDefaults boolForKey:SGNOVAVoiceEnabledKey] &&
-            [NSUserDefaults.standardUserDefaults objectForKey:SGNOVAVoiceEnabledKey]) return;
-        AVSpeechUtterance *utterance = [AVSpeechUtterance speechUtteranceWithString:@"yo gng this is nova lets get into some music"];
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate;
-        utterance.pitchMultiplier = 1.04f;
-        [SGNOVASynthesizer() speakUtterance:utterance];
+        SGNOVASpeak(@"yo gng this is nova lets get into some music");
     });
     preview.symbol = @"play.circle";
 
-    SGModSection *setup = SGNotedSection(@"NOVA", @[engine, retry, voice, personality, preview],
-        @"The first setup downloads about 731 MB. Keep Spotify open until setup finishes. Model loading uses phone memory and may be heavy on older iPhones. The model is provided by Liquid AI under the LFM Open License.");
+    SGModSection *setup = SGNotedSection(@"NOVA",
+        @[engine, retry, chat, intro, voice, personality, preview],
+        @"The local model runs on this iPhone. The first download is about 731 MB. Generation may be slow and memory-heavy on older phones.");
     SGModPage *page = [[SGModPage alloc] initWithTitle:@"NOVA"
-                                                 intro:@"Your personal AI DJ. Chill, spontaneous, and built around your music."
-                                              sections:@[setup]
-                                                footer:@"Taurus · NOVA"];
+        intro:@"Your personal AI DJ. Chill, spontaneous, and built around your music."
+        sections:@[setup] footer:@"Taurus · NOVA"];
     SGNOVAStartSetup();
     return page;
 }

@@ -13,6 +13,7 @@ BOOL SGNOVAEngineInitialize(void);
 BOOL SGNOVAEngineLoadModelAtPath(const char *path);
 BOOL SGNOVAEngineIsReady(void);
 BOOL SGNOVAEngineIsModelLoaded(void);
+NSString *SGNOVAEngineGenerate(NSString *prompt, NSInteger maxTokens);
 #ifdef __cplusplus
 }
 #endif
