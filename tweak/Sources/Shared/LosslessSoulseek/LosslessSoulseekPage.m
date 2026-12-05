@@ -181,10 +181,13 @@
                                                           (unsigned long)mgr.localLosslessFiles.count,
                                                           (unsigned long)mgr.transfers.count];
 
-    BOOL losslessOn = (mgr.preferFLAC || mgr.preferALAC || mgr.autoSwapWhenDownloaded);
-    self.heroBadgeLabel.text = losslessOn ? @"LOSSLESS" : @"STANDARD";
-    self.heroBadgeLabel.textColor = losslessOn ? [UIColor colorWithRed:0.20 green:0.90 blue:0.46 alpha:1.0] : [UIColor colorWithWhite:0.75 alpha:1.0];
-    self.heroBadgeLabel.backgroundColor = losslessOn ? [UIColor colorWithRed:0.12 green:0.78 blue:0.38 alpha:0.18] : [UIColor colorWithWhite:1.0 alpha:0.10];
+    BOOL replacing = SGLosslessPlaying();
+    BOOL hasFiles = mgr.localLosslessFiles.count > 0;
+    self.heroBadgeLabel.text = replacing ? @"REPLACING" : (hasFiles ? @"LOCAL FILES" : @"READY");
+    self.heroBadgeLabel.textColor = replacing ? [UIColor colorWithRed:0.20 green:0.90 blue:0.46 alpha:1.0] : [UIColor colorWithWhite:0.78 alpha:1.0];
+    self.heroBadgeLabel.backgroundColor = replacing ? [UIColor colorWithRed:0.12 green:0.78 blue:0.38 alpha:0.18] : [UIColor colorWithWhite:1.0 alpha:0.10];
+    if (replacing) self.heroSubLabel.text = [NSString stringWithFormat:@"%@ · local lossless audio is replacing Spotify output", title ?: @"Playing"];
+    else if (hasFiles) self.heroSubLabel.text = [NSString stringWithFormat:@"%lu local files · replacement starts when a matching track is found", (unsigned long)mgr.localLosslessFiles.count];
 }
 
 - (void)handleManagerUpdate:(NSNotification *)note {
@@ -203,19 +206,38 @@
 - (void)tabChanged:(UISegmentedControl *)sender {
     self.activeTab = (SGLosslessSoulseekTab)sender.selectedSegmentIndex;
     [self updateSearchBarVisibility];
-    if (self.activeTab == SGLosslessSoulseekTabSearch) {
-        self.searchResults = [[SGLosslessSoulseekManager sharedManager] searchCandidatesForQuery:self.searchField.text ?: @""];
-    } else if (self.activeTab == SGLosslessSoulseekTabTransfers) {
+    if (self.activeTab == SGLosslessSoulseekTabTransfers) {
         [[SGLosslessSoulseekManager sharedManager] refreshLocalLosslessFiles];
     }
     [self sgr_refreshHeroCard];
     [self.tableView reloadData];
 }
 
+- (void)searchSoulseek:(NSString *)query {
+    NSString *term = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!term.length) {
+        self.searchResults = @[];
+        self.searchError = @"Enter a track title to search real Soulseek peers.";
+        self.searchInProgress = NO;
+        [self.tableView reloadData];
+        return;
+    }
+    NSUInteger generation = ++self.searchGeneration;
+    self.searchInProgress = YES;
+    self.searchError = nil;
+    self.searchResults = @[];
+    [self.tableView reloadData];
+    SLSearchSoulseek(term, ^(NSArray<NSDictionary *> *results, NSString *error) {
+        if (generation != self.searchGeneration) return;
+        self.searchInProgress = NO;
+        self.searchError = error;
+        self.searchResults = results ?: @[];
+        [self.tableView reloadData];
+    });
+}
 - (BOOL)textFieldShouldReturn:(UITextField *)textField {
     [textField resignFirstResponder];
-    self.searchResults = [[SGLosslessSoulseekManager sharedManager] searchCandidatesForQuery:textField.text ?: @""];
-    [self.tableView reloadData];
+    [self searchSoulseek:textField.text ?: @""];
     return YES;
 }
 
@@ -369,9 +391,17 @@
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             return cell;
         }
+        if (self.searchResults.count == 0) {
+            cell.textLabel.text = self.searchInProgress ? @"Searching Soulseek…" : (self.searchError.length ? @"Search unavailable" : @"No results yet");
+            cell.detailTextLabel.text = self.searchError ?: (self.searchInProgress ? @"Waiting for real peer results" : @"Enter a title above and tap Search");
+            cell.accessoryType = UITableViewCellAccessoryNone;
+            return cell;
+        }
         NSDictionary *item = self.searchResults[indexPath.row];
-        cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@", item[@"title"] ?: @"", item[@"format"] ?: @"FLAC"];
-        cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@ · %@", item[@"specs"] ?: @"", item[@"peer"] ?: @"", item[@"speed"] ?: @""];
+        unsigned long long bytes = [item[@"size"] unsignedLongLongValue];
+        NSString *size = bytes >= 1000000000 ? [NSString stringWithFormat:@"%.2f GB", bytes / 1e9] : [NSString stringWithFormat:@"%.1f MB", bytes / 1e6];
+        cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@", item[@"title"] ?: @"Unknown track", item[@"format"] ?: @"Lossless"];
+        cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@ · %@", item[@"artist"].length ? item[@"artist"] : @"Unknown artist", size, item[@"peer"] ?: @"Soulseek peer"];
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         return cell;
     }
@@ -477,11 +507,11 @@
             [self downloadCurrentPlayingTrack];
             return;
         }
+        if (indexPath.row >= self.searchResults.count) return;
         NSDictionary *item = self.searchResults[indexPath.row];
-        NSString *queryTitle = self.searchField.text.length > 0 ? self.searchField.text : (item[@"title"] ?: @"");
-        [mgr startDownloadForTitle:queryTitle
+        [mgr startDownloadForTitle:item[@"title"] ?: self.searchField.text ?: @""
                             artist:item[@"artist"] ?: @""
-                             album:nil
+                             album:item[@"album"] ?: @""
                                uri:nil
                           duration:[item[@"duration"] doubleValue]
                           coverImg:nil];
