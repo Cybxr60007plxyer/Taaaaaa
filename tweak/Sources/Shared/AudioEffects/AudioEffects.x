@@ -351,8 +351,7 @@ static void applyEffect(SGDSPEngine *engine, NSString *effect) {
         NSArray<NSString *> *patterns = @[@"Circular orbit", @"Pendulum sweep", @"Wide stage"];
         NSString *patternText = choice(patterns, SGKeyDSP8DPattern);
         int patternIdx = (int)lround(SGDSPNumber(SGKeyDSP8DPattern));
-        float pan = on ? (float)(depth * (patternIdx == 1 ? -1.0 : 1.0)) : 0.0f;
-        SGDSPEngineSet8DPan(engine, on ? true : false, pan);
+        SGDSPEngineSet8DConfig(engine, on, speed, depth, patternIdx);
         what = [NSString stringWithFormat:@"8D audio %@, %.2f Hz, depth %.0f%%, %@",
                 onOff(on), speed, depth * 100.0, patternText];
     } else if ([effect isEqualToString:SGKeyDSPCrossfeed]) {
@@ -425,7 +424,7 @@ static void setTending(BOOL on) {
 static BOOL applyMaster(void) {
     if (!SGDSPSwitch(SGKeyDSP)) {
         SGDSPEngine *engine = atomic_load_explicit(&sg_engine, memory_order_acquire);
-        if (engine) SGDSPEngineSet8DPan(engine, false, 0.0f);
+        if (engine) SGDSPEngineSet8DConfig(engine, false, 0.25, 0.0, SGDSP8DPatternCircularOrbit);
         setTending(NO);
         if (atomic_exchange(&sg_running, false)) SGLog(@"dsp: off, Spotify's sound passes as it is");
         return NO;

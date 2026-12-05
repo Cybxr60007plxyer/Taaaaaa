@@ -239,6 +239,7 @@ static NSArray<SGDSPEffect *> *effects(void) {
         ]),
         effect(SGKeyDSPReverb, @"Reverb", @"A room around the music", @"building.columns", sg_reverbTint(), @[
             choice(@"Room", SGKeyDSPReverbPreset, SGDSPReverbPresetNames()),
+            slider(@"Wet amount", SGKeyDSPReverbAmount, @"%"),
         ]),
         effect(SGKeyDSPStereoWide, @"Stereo widening", @"A wider or narrower stereo image", @"arrow.left.and.right", sg_stereoWideTint(), @[
             width,
@@ -475,6 +476,10 @@ static UIFont *tabular(UIFont *font) {
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
+    if (path.section == 0 && path.row == 1) {
+        [self.navigationController pushViewController:SGDSPPresetsPage() animated:YES];
+        return;
+    }
     SGDSPSetNumber(_row.key, path.row);
     [table reloadRowsAtIndexPaths:table.indexPathsForVisibleRows withRowAnimation:UITableViewRowAnimationNone];
 }
@@ -620,6 +625,7 @@ static UIView *valueAndChevron(NSString *text) {
 }
 
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
+    if (section == 0) return 2;
     SGDSPEffect *e = [self effectIn:section];
     return e ? [self rowCountOf:e] : 1;
 }
@@ -677,6 +683,13 @@ static UIView *valueAndChevron(NSString *text) {
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     if (path.section == 0) {
+        if (path.row == 1) {
+            UITableViewCell *cell = SGDequeueCell(table, @"presets");
+            [self fillHead:cell title:@"Audio presets" subtitle:@"Browse, apply and save sound profiles" symbol:@"slider.horizontal.3" tintColor:sg_masterTint()];
+            cell.accessoryView = SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightSemibold, 16);
+            cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+            return cell;
+        }
         UITableViewCell *cell = SGDequeueCell(table, @"master");
         [self fillHead:cell title:@"Effects" subtitle:SGDSPStatus() symbol:@"waveform" tintColor:sg_masterTint()];
         cell.accessoryView = [self switchOn:SGDSPSwitch(SGKeyDSP) action:@selector(masterToggled:) tag:0];
@@ -769,6 +782,7 @@ static UIView *valueAndChevron(NSString *text) {
 }
 
 - (BOOL)tableView:(UITableView *)table shouldHighlightRowAtIndexPath:(NSIndexPath *)path {
+    if (path.section == 0) return path.row == 1;
     if (path.section == (NSInteger)_effects.count + 1) return YES;
     SGDSPRow *row = [self rowAt:path];
     return row && (row.kind == SGDSPRowChoice || row.kind == SGDSPRowPage);
