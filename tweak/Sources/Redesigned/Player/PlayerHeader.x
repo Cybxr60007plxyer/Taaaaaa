@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Core/SGUIMode.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "Player.h"
@@ -112,7 +113,17 @@ static void pillBehindContext(UIViewController *unit) {
     box.center = label.center;
     box.hidden = label.hidden;
     box.alpha = label.alpha;
-    SGRGlassCapsuleInside(box, &kPillKey, box.bounds.size, NO);
+
+    if (SGAppearanceModeStored() == SGAppearanceModeAppleMusic) {
+        // Apple Music keeps the source line quiet and unboxed above the track details.
+        box.hidden = YES;
+        label.textColor = SGRSecondary();
+        UIFont *font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+        if (![label.font isEqual:font]) label.font = font;
+        label.backgroundColor = UIColor.clearColor;
+    } else {
+        SGRGlassCapsuleInside(box, &kPillKey, box.bounds.size, NO);
+    }
 }
 
 %hook _TtC20NowPlaying_ModesImpl18HeaderElementsUnit
