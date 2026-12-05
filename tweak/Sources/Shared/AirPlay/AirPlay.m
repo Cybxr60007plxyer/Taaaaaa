@@ -1,0 +1,51 @@
+#import <AVFoundation/AVFoundation.h>
+#import "Core/SGCore.h"
+#import "Settings/SGModPage.h"
+#import "Settings/SGPageStyle.h"
+#import "AirPlay.h"
+#import "Shared/FlashlightSync/FlashlightSync.h"
+
+NSNotificationName const SGAirPlayRouteDidChangeNotification = @"spotifyglass.airplay.routeDidChange";
+
+BOOL SGAirPlayOutputActive(void) {
+    for (AVAudioSessionPortDescription *output in AVAudioSession.sharedInstance.currentRoute.outputs) {
+        if ([output.portType isEqualToString:AVAudioSessionPortAirPlay]) return YES;
+    }
+    return NO;
+}
+
+UIViewController *SGAirPlaySettingsPage(void) {
+    SGModRow *flashlight = SGOptionRow(@"Flashlight Sync on AirPlay",
+        @"Allow the iPhone flashlight to pulse while audio is routed to AirPlay", SGKeyAirPlayFlashlightEnabled);
+    flashlight.changed = ^(BOOL on) { SGFlashlightSyncSettingsChanged(); };
+
+    SGModRow *lyrics = SGOptionRow(@"Lyrics in Live Activity",
+        @"Keep the Live Activity lyrics view available while AirPlay is connected", SGKeyAirPlayLyricsEnabled);
+    lyrics.changed = ^(BOOL on) {
+        [[NSNotificationCenter defaultCenter] postNotificationName:SGAirPlayRouteDidChangeNotification object:nil];
+    };
+
+    SGModRow *video = SGOptionRow(@"Show music-video switch",
+        @"Show Spotify's Switch to video control while AirPlay is connected", SGKeyAirPlayShowVideoSwitch);
+    video.changed = ^(BOOL on) {
+        [[NSNotificationCenter defaultCenter] postNotificationName:SGAirPlayRouteDidChangeNotification object:nil];
+    };
+
+    SGModRow *route = SGStatRow(@"Current output", ^NSString *{
+        return SGAirPlayOutputActive() ? @"AirPlay connected" : @"iPhone / other audio output";
+    });
+    route.refreshOn = SGAirPlayRouteDidChangeNotification;
+
+    return [[SGModPage alloc] initWithTitle:@"TV / AirPlay"
+        intro:@"These controls apply when Spotify's audio route is an AirPlay output. They do not change another device's settings."
+        sections:@[SGSection(@"AirPlay behavior", @[flashlight, lyrics, video]), SGSection(@"Connection", @[route])]
+        footer:@"Lyrics are shown in Taurus's Live Activity/widget, not as a guaranteed tvOS overlay. Video availability and playback remain controlled by Spotify and the receiving device."];
+}
+
+%ctor {
+    [NSNotificationCenter.defaultCenter addObserverForName:AVAudioSessionRouteChangeNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            [[NSNotificationCenter defaultCenter] postNotificationName:SGAirPlayRouteDidChangeNotification object:nil];
+            SGFlashlightSyncSettingsChanged();
+        }];
+}
