@@ -26,6 +26,7 @@
 #import "App/About/About.h"
 #import "Pages.h"
 #import "Shared/AutoMix/AutoMix.h"
+#import "Shared/NOVA/NOVA.h"
 #import "Shared/TaurusIntro/TaurusOnboarding.h"
 
 static const CGFloat kRowHeight = 56;
@@ -667,6 +668,9 @@ static UIViewController *modSettingsPage(void) {
 
     SGModRow *audioEffects = coloredPageRow(@"Audio effects", @"slider.vertical.3", red, ^UIViewController *{ return SGDSPSettingsPage(); });
     audioEffects.value = ^NSString *{ return SGDSPSummary(); };
+
+    SGModRow *nova = coloredPageRow(@"NOVA AI DJ", @"sparkles", purple, ^UIViewController *{ return SGNOVAPage(); });
+    nova.value = ^NSString *{ return SGNOVASummary(); };
 
     SGModRow *autoMix = coloredPageRow(@"AutoMix", @"waveform.path", magenta, ^UIViewController *{ return SGAutoMixSettingsPage(); });
     autoMix.value = ^NSString *{ return SGFlag(SGKeyAutoMix, NO) ? SGAutoMixStatus() : @"Off"; };
