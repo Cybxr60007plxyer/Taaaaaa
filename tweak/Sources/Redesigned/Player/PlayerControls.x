@@ -239,7 +239,7 @@ static void appleMusicFavoriteStar(UIView *host) {
     if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
     SGForEachView(button, ^(UIView *view) {
         if (view == button) return;
-        if ([view isKindOfClass:UIImageView.class] || (icon && [view isKindOfClass:icon])) {
+        if (![view isKindOfClass:SGRGlyphView.class] && ([view isKindOfClass:UIImageView.class] || (icon && [view isKindOfClass:icon]))) {
             view.alpha = 0;
             view.userInteractionEnabled = NO;
             view.accessibilityElementsHidden = YES;
