@@ -335,6 +335,17 @@ static void appleMusicArrangeControls(UIView *host) {
     if (!host) return;
     [SGRowIn(host) layoutIfNeeded];
     appleMusicFavoriteStar(host);
+
+    // Spotify can finish laying out the nested information row after this controller's
+    // layout callback, especially while replacing track metadata after a skip. Re-anchor
+    // the overlay star on the next main-queue pass so it follows the Add to Library button.
+    __weak UIView *weakHost = host;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIView *currentHost = weakHost;
+        if (!currentHost.window) return;
+        [SGRowIn(currentHost) layoutIfNeeded];
+        appleMusicFavoriteStar(currentHost);
+    });
 }
 %end
 
