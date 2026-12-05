@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <UserNotifications/UserNotifications.h>
 #import <AVFoundation/AVFoundation.h>
+#import <AudioToolbox/AudioToolbox.h>
 #import <math.h>
 #import <stdint.h>
 #import <string.h>
@@ -473,9 +474,13 @@ static void sgr_presentFortniteEventPage(void) {
             NSLog(@"[Taurus FortniteReminder] Ambience player creation failed: %@", ambienceError);
         } else {
             self.ambiencePlayer.numberOfLoops = -1;
-            self.ambiencePlayer.volume = 0.24;
+            self.ambiencePlayer.volume = 0.42;
             [self.ambiencePlayer prepareToPlay];
-            if (![self.ambiencePlayer play]) NSLog(@"[Taurus FortniteReminder] Ambience playback failed");
+            if (![self.ambiencePlayer play]) {
+                NSLog(@"[Taurus FortniteReminder] Ambience playback failed; player prepared=%d", self.ambiencePlayer.isPlaying);
+            } else {
+                NSLog(@"[Taurus FortniteReminder] Ambience started");
+            }
         }
     }
     if (playIntro) [self playFortniteEffect:1 volume:0.72];
@@ -492,14 +497,19 @@ static void sgr_presentFortniteEventPage(void) {
     self.effectPlayer = player;
     player.volume = volume;
     [player prepareToPlay];
-    if (![player play]) NSLog(@"[Taurus FortniteReminder] Effect playback failed (kind %lu)", (unsigned long)kind);
+    if (![player play]) {
+        NSLog(@"[Taurus FortniteReminder] Effect playback failed (kind %lu); using system cue", (unsigned long)kind);
+        AudioServicesPlaySystemSound(1057);
+    } else {
+        NSLog(@"[Taurus FortniteReminder] Effect started (kind %lu)", (unsigned long)kind);
+    }
 }
 
 - (void)toggleSound {
     self.soundEnabled = !self.soundEnabled;
     [self.soundButton setTitle:(self.soundEnabled ? @"♫ SOUND ON" : @"♫ SOUND OFF") forState:UIControlStateNormal];
     if (self.soundEnabled) {
-        [self startFortniteAudioWithIntro:NO];
+        [self startFortniteAudioWithIntro:YES];
     } else {
         [self.ambiencePlayer stop];
         [self.effectPlayer stop];
