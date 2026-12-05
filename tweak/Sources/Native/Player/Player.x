@@ -16,6 +16,7 @@ static BOOL backdropOn(void) {
 #pragma mark - Native player metadata refresh
 
 static __weak UIViewController *sg_nativeInfoUnit;
+static NSString *sg_lastNativeDiagnostic;
 
 static UILabel *nativeLabelWithIdentifier(UIView *view, NSString *identifier) {
     if (!view || !identifier.length) return nil;
@@ -31,6 +32,30 @@ static UILabel *nativeLabelWithIdentifier(UIView *view, NSString *identifier) {
     }
 
     return nil;
+}
+
+static void dumpNativePlayerLabels(UIView *view,
+                                   NSString *parentPath,
+                                   NSMutableString *output) {
+    if (!view) return;
+
+    NSString *className = NSStringFromClass(view.class);
+    NSString *path = [parentPath stringByAppendingFormat:@"/%@", className];
+
+    if ([view isKindOfClass:UILabel.class]) {
+        UILabel *label = (UILabel *)view;
+        [output appendFormat:
+            @"\\nLABEL path=%@ id=%@ text=%@ accessibilityLabel=%@ frame=%@",
+            path,
+            label.accessibilityIdentifier.length ? label.accessibilityIdentifier : @"(none)",
+            label.text ?: @"(nil)",
+            label.accessibilityLabel ?: @"(nil)",
+            NSStringFromCGRect(label.frame)];
+    }
+
+    for (UIView *child in view.subviews) {
+        dumpNativePlayerLabels(child, path, output);
+    }
 }
 
 static void refreshNativePlayerInfo(void) {
@@ -50,10 +75,8 @@ static void refreshNativePlayerInfo(void) {
         [metadata[@"album_uri"] isKindOfClass:NSString.class]
             ? metadata[@"album_uri"] : nil;
 
-    NSDictionary *edit = SGTrackEditFor(
-        SGURIString(track.URI),
-        albumURI
-    );
+    NSString *uri = SGURIString(track.URI) ?: @"(no URI)";
+    NSDictionary *edit = SGTrackEditFor(uri, albumURI);
 
     NSString *titleText =
         [edit[@"title"] isKindOfClass:NSString.class] &&
@@ -64,6 +87,32 @@ static void refreshNativePlayerInfo(void) {
         [edit[@"artist"] isKindOfClass:NSString.class] &&
         [edit[@"artist"] length]
             ? edit[@"artist"] : track.artistName;
+
+    // Log again only when the label hierarchy or its displayed text changes.
+    // This catches labels that Spotify creates after the first layout pass.
+    NSMutableString *dump = [NSMutableString stringWithFormat:
+        @"NATIVE PLAYER INFO DIAGNOSTIC\\n"
+         "Track URI: %@\\n"
+         "Original/current track title: %@\\n"
+         "Original/current artist: %@\\n"
+         "Saved edit title: %@\\n"
+         "Saved edit artist: %@\\n"
+         "Information unit class: %@\\n"
+         "Host class: %@",
+        uri,
+        track.trackTitle ?: @"(nil)",
+        track.artistName ?: @"(nil)",
+        edit[@"title"] ?: @"(none)",
+        edit[@"artist"] ?: @"(none)",
+        NSStringFromClass(unit.class),
+        NSStringFromClass(host.class)];
+
+    dumpNativePlayerLabels(host, @"", dump);
+
+    if (![dump isEqualToString:sg_lastNativeDiagnostic]) {
+        sg_lastNativeDiagnostic = [dump copy];
+        SGLogLong(@"NATIVE_PLAYER_INFO", dump);
+    }
 
     UILabel *title = nativeLabelWithIdentifier(
         host, @"now-playing-title-label"
@@ -93,6 +142,20 @@ static void scheduleNativePlayerInfoRefresh(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         refreshNativePlayerInfo();
     });
+
+    dispatch_after(
+        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
+        dispatch_get_main_queue(), ^{
+            refreshNativePlayerInfo();
+        }
+    );
+
+    dispatch_after(
+        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.75 * NSEC_PER_SEC)),
+        dispatch_get_main_queue(), ^{
+            refreshNativePlayerInfo();
+        }
+    );
 }
 
 #pragma mark - glass behind the header buttons
