@@ -40,7 +40,7 @@ static void SGRSetVisualizerStyleValue(NSString *style) {
 - (instancetype)init {
   if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
   self.title = @"Visualizer style";
-  _styles = @[ @"Hills", @"Nebula", @"Bars", @"Halo" ];
+  _styles = @[ @"Hills", @"Nebula", @"Bars", @"Halo", @"Orbit" ];
   _descriptions = @[
     @"Fallback hills over Fluid held still",
     @"GPU nebula shader",

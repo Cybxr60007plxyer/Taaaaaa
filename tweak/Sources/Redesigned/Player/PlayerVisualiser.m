@@ -386,9 +386,9 @@ static void shapeHills(CAShapeLayer *layer, const float *bands, CGFloat width, C
 static void shapeBars(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat baseline, CGFloat foot, CGFloat tallest, CGFloat rest) {
     CGMutablePathRef path = CGPathCreateMutable();
     CGFloat slot = width / kPoints;
-    CGFloat barW = MAX(2.0, slot * 0.58);
-    CGFloat pad = MAX(0.5, (slot - barW) * 0.5);
-    CGFloat radius = MIN(barW * 0.45, 5.0);
+    CGFloat barW = MIN(slot * 0.78, MAX(1.5, slot * 0.58));
+    CGFloat pad = MAX(0, (slot - barW) * 0.5);
+    CGFloat radius = MIN(barW * 0.5, 4.0);
     for (int i = 0; i < kPoints; i++) {
         float value = bands[abs(i - (kBands - 1))];
         CGFloat h = rest + (tallest - rest) * powf(value, 1.15f);
@@ -405,20 +405,54 @@ static void shapeBars(CAShapeLayer *layer, const float *bands, CGFloat width, CG
 }
 
 static void shapeHalo(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat centerY, CGFloat maxRadius, CGFloat baseRadius, BOOL outer) {
-    float avg = 0;
-    for (int i = 0; i < kBands; i++) avg += bands[i];
-    avg /= MAX(1, kBands);
-    CGFloat r = baseRadius + (maxRadius - baseRadius) * powf(MIN(1.0f, avg * 1.25f), 1.1f);
-    CGFloat ringWidth = outer ? MAX(6.0, r * 0.14) : MAX(4.0, r * 0.10);
-    CGMutablePathRef path = CGPathCreateMutable();
+    CGPoint outside[kPoints], inside[kPoints];
     CGPoint center = CGPointMake(width * 0.5, centerY);
-    CGPathAddArc(path, NULL, center.x, center.y, r + ringWidth * 0.5, 0, M_PI * 2, NO);
-    CGPathAddArc(path, NULL, center.x, center.y, MAX(1.0, r - ringWidth * 0.5), 0, M_PI * 2, YES);
+    CGFloat ringWidth = outer ? MAX(7.0, baseRadius * 0.18) : MAX(5.0, baseRadius * 0.14);
+    for (int i = 0; i < kPoints; i++) {
+        int band = abs(i - (kBands - 1));
+        CGFloat value = MIN(1.0, MAX(0.0, bands[band]));
+        CGFloat radius = baseRadius + (maxRadius - baseRadius) * powf(value, 0.85f);
+        CGFloat angle = (CGFloat)(2.0 * M_PI * i / kPoints) - (CGFloat)M_PI_2;
+        CGFloat outerRadius = radius + ringWidth * 0.5;
+        CGFloat innerRadius = MAX(1.0, radius - ringWidth * 0.5);
+        outside[i] = CGPointMake(center.x + cosf(angle) * outerRadius, center.y + sinf(angle) * outerRadius);
+        inside[i] = CGPointMake(center.x + cosf(angle) * innerRadius, center.y + sinf(angle) * innerRadius);
+    }
+    CGMutablePathRef path = CGPathCreateMutable();
+    CGPathMoveToPoint(path, NULL, outside[0].x, outside[0].y);
+    for (int i = 1; i < kPoints; i++) CGPathAddLineToPoint(path, NULL, outside[i].x, outside[i].y);
     CGPathCloseSubpath(path);
+    CGPathMoveToPoint(path, NULL, inside[kPoints - 1].x, inside[kPoints - 1].y);
+    for (int i = kPoints - 2; i >= 0; i--) CGPathAddLineToPoint(path, NULL, inside[i].x, inside[i].y);
+    CGPathCloseSubpath(path);
+    layer.fillRule = kCAFillRuleEvenOdd;
     layer.path = path;
     CGPathRelease(path);
 }
 
+static void shapeOrbit(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat centerY,
+                       CGFloat innerRadius, CGFloat tallest, CGFloat rest) {
+    CGMutablePathRef path = CGPathCreateMutable();
+    CGFloat centerX = width * 0.5;
+    CGFloat slot = (CGFloat)(2.0 * M_PI / kPoints);
+    CGFloat barWidth = MIN(7.0, MAX(2.0, width * 0.014));
+    for (int i = 0; i < kPoints; i++) {
+        int band = abs(i - (kBands - 1));
+        CGFloat value = MIN(1.0, MAX(0.0, bands[band]));
+        CGFloat height = rest + (tallest - rest) * powf(value, 0.9f);
+        CGRect rect = CGRectMake(centerX - barWidth * 0.5, centerY - innerRadius - height,
+                                 barWidth, height);
+        UIBezierPath *bar = [UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:barWidth * 0.5];
+        CGFloat angle = -((CGFloat)M_PI_2) + slot * i;
+        CGAffineTransform transform = CGAffineTransformMakeTranslation(centerX, centerY);
+        transform = CGAffineTransformRotate(transform, angle);
+        transform = CGAffineTransformTranslate(transform, -centerX, -centerY);
+        CGPathAddPath(path, &transform, bar.CGPath);
+    }
+    layer.fillRule = kCAFillRuleNonZero;
+    layer.path = path;
+    CGPathRelease(path);
+}
 static void shapeNebula(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat baseline, CGFloat foot, CGFloat tallest, CGFloat rest, BOOL back) {
     CGPoint points[kPoints];
     CFTimeInterval t = CACurrentMediaTime() * (back ? 0.45 : 0.85);
@@ -455,12 +489,19 @@ static void shapeNebula(CAShapeLayer *layer, const float *bands, CGFloat width, 
         CGFloat baseR = MIN(bounds.size.width, screen) * 0.07;
         shapeHalo(_backShape, _back, bounds.size.width, centerY, maxR * 1.15, baseR * 1.2, YES);
         shapeHalo(_frontShape, _front, bounds.size.width, centerY, maxR * 0.85, baseR * 0.85, NO);
+    } else if ([style isEqualToString:@"Orbit"]) {
+        _backFill.opacity = 0.42f;
+        CGFloat centerY = baseline - screen * 0.22;
+        shapeOrbit(_backShape, _back, bounds.size.width, centerY, screen * 0.055, screen * 0.13, rest * 1.5);
+        shapeOrbit(_frontShape, _front, bounds.size.width, centerY, screen * 0.105, screen * 0.18, rest);
     } else if ([style isEqualToString:@"Nebula"]) {
         _backFill.opacity = 0.65f;
         shapeNebula(_backShape, _back, bounds.size.width, baseline, foot, screen * (kBackHeight * 1.15), rest * 2.0, YES);
         shapeNebula(_frontShape, _front, bounds.size.width, baseline, foot, screen * (kFrontHeight * 1.15), rest * 1.4, NO);
     } else {
         _backFill.opacity = 0.55f;
+        _backShape.fillRule = kCAFillRuleNonZero;
+        _frontShape.fillRule = kCAFillRuleNonZero;
         shapeHills(_backShape, _back, bounds.size.width, baseline, foot, screen * kBackHeight, rest * 1.5);
         shapeHills(_frontShape, _front, bounds.size.width, baseline, foot, screen * kFrontHeight, rest);
     }
