@@ -3,6 +3,8 @@
 #import <math.h>
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
+#import "Shared/Player/PlayerState.h"
+#import "Shared/LocalFiles/LocalFiles.h"
 #import "PlayerTitleColor.h"
 
 static char kSGTitleGradientKey;
