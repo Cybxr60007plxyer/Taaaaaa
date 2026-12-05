@@ -334,6 +334,7 @@ static void sgRefreshPlayerTitleColor(void) {
 @implementation SGPlayerTitleColorWatcher
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
+    (void)state;
     dispatch_async(dispatch_get_main_queue(), ^{
         sgRefreshPlayerTitleColor();
     });
@@ -354,6 +355,7 @@ static SGPlayerTitleColorWatcher *sg_titleColorWatcher;
                     object:nil
                      queue:NSOperationQueue.mainQueue
                 usingBlock:^(NSNotification *note) {
+        (void)note;
         sgRefreshPlayerTitleColor();
     }];
 
