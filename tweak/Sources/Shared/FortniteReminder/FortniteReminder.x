@@ -282,6 +282,15 @@ static void sgr_presentFortniteEventPage(void) {
 @property (nonatomic, assign) BOOL hasSavedAudioSession;
 @property (nonatomic, assign) BOOL soundEnabled;
 @property (nonatomic, assign) BOOL eventSoundPlayed;
+@property (nonatomic, assign) BOOL eventHasStarted;
+@property (nonatomic, assign) NSInteger eventElapsed;
+@property (nonatomic, strong) UIView *eventOverlay;
+@property (nonatomic, strong) UIImageView *eventTokenView;
+@property (nonatomic, strong) UILabel *eventPhaseLabel;
+@property (nonatomic, strong) UILabel *eventHeadlineLabel;
+@property (nonatomic, strong) UILabel *eventDetailLabel;
+@property (nonatomic, strong) UIView *eventCoreView;
+@property (nonatomic, strong) NSTimer *eventStageTimer;
 @property (nonatomic, assign) NSInteger lastSoundCountdownSecond;
 @end
 
@@ -658,6 +667,230 @@ static void sgr_presentFortniteEventPage(void) {
     }
 }
 
+- (void)beginFortniteLiveEvent {
+    if (self.eventHasStarted) return;
+    self.eventHasStarted = YES;
+    self.eventElapsed = 0;
+    [self.countdownTimer invalidate];
+    self.countdownTimer = nil;
+    self.countdownLabel.text = @"00:00:00";
+    self.countdownCaption.text = @"THE EVENT IS LIVE";
+    self.eventValue.text = @"LIVE NOW";
+    [self playFortniteEffect:4 volume:1.0];
+
+    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
+    overlay.translatesAutoresizingMaskIntoConstraints = NO;
+    overlay.backgroundColor = [UIColor colorWithRed:0.008 green:0.012 blue:0.035 alpha:1];
+    overlay.alpha = 0.0;
+    overlay.clipsToBounds = YES;
+    [self.view addSubview:overlay];
+    self.eventOverlay = overlay;
+    [NSLayoutConstraint activateConstraints:@[
+        [overlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [overlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [overlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [overlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor]
+    ]];
+
+    CAGradientLayer *eventBackdrop = [CAGradientLayer layer];
+    eventBackdrop.frame = self.view.bounds;
+    eventBackdrop.colors = @[
+        (__bridge id)[UIColor colorWithRed:0.015 green:0.025 blue:0.075 alpha:1].CGColor,
+        (__bridge id)[UIColor colorWithRed:0.055 green:0.025 blue:0.10 alpha:1].CGColor,
+        (__bridge id)[UIColor colorWithRed:0.12 green:0.065 blue:0.018 alpha:1].CGColor
+    ];
+    eventBackdrop.startPoint = CGPointMake(0.5, 0);
+    eventBackdrop.endPoint = CGPointMake(0.5, 1);
+    [overlay.layer addSublayer:eventBackdrop];
+
+    UIView *horizon = [UIView new];
+    horizon.translatesAutoresizingMaskIntoConstraints = NO;
+    horizon.backgroundColor = [UIColor colorWithRed:1 green:0.67 blue:0.19 alpha:0.10];
+    horizon.layer.cornerRadius = 140;
+    horizon.layer.shadowColor = [UIColor colorWithRed:1 green:0.58 blue:0.12 alpha:1].CGColor;
+    horizon.layer.shadowRadius = 70;
+    horizon.layer.shadowOpacity = 1;
+    [overlay addSubview:horizon];
+
+    UIView *ring = [UIView new];
+    ring.translatesAutoresizingMaskIntoConstraints = NO;
+    ring.layer.cornerRadius = 112;
+    ring.layer.borderWidth = 1.5;
+    ring.layer.borderColor = [UIColor colorWithRed:1 green:0.78 blue:0.34 alpha:0.75].CGColor;
+    ring.alpha = 0.0;
+    [overlay addSubview:ring];
+
+    UIView *innerRing = [UIView new];
+    innerRing.translatesAutoresizingMaskIntoConstraints = NO;
+    innerRing.layer.cornerRadius = 82;
+    innerRing.layer.borderWidth = 1;
+    innerRing.layer.borderColor = [UIColor colorWithRed:0.45 green:0.75 blue:1 alpha:0.65].CGColor;
+    innerRing.alpha = 0.0;
+    [overlay addSubview:innerRing];
+
+    self.eventCoreView = horizon;
+    self.eventTokenView = [[UIImageView alloc] initWithImage:self.tokenImageView.image];
+    self.eventTokenView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.eventTokenView.contentMode = UIViewContentModeScaleAspectFit;
+    self.eventTokenView.alpha = 0.0;
+    self.eventTokenView.transform = CGAffineTransformMakeScale(0.35, 0.35);
+    [overlay addSubview:self.eventTokenView];
+
+    UILabel *phase = [self label:@"REALITY BREACH DETECTED" size:10 weight:UIFontWeightBlack color:[UIColor colorWithRed:1 green:0.78 blue:0.35 alpha:1]];
+    phase.textAlignment = NSTextAlignmentCenter;
+    phase.translatesAutoresizingMaskIntoConstraints = NO;
+    [overlay addSubview:phase];
+    self.eventPhaseLabel = phase;
+
+    UILabel *headline = [self label:@"THE LOOP IS\nCOLLAPSING" size:35 weight:UIFontWeightBlack color:UIColor.whiteColor];
+    headline.textAlignment = NSTextAlignmentCenter;
+    headline.numberOfLines = 2;
+    headline.translatesAutoresizingMaskIntoConstraints = NO;
+    [overlay addSubview:headline];
+    self.eventHeadlineLabel = headline;
+
+    UILabel *detail = [self label:@"Something is pulling the island apart." size:13 weight:UIFontWeightMedium color:[UIColor colorWithWhite:1 alpha:0.72]];
+    detail.textAlignment = NSTextAlignmentCenter;
+    detail.numberOfLines = 0;
+    detail.translatesAutoresizingMaskIntoConstraints = NO;
+    [overlay addSubview:detail];
+    self.eventDetailLabel = detail;
+
+    [NSLayoutConstraint activateConstraints:@[
+        [horizon.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [horizon.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor constant:-12],
+        [horizon.widthAnchor constraintEqualToConstant:280],
+        [horizon.heightAnchor constraintEqualToConstant:280],
+        [ring.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [ring.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor constant:-12],
+        [ring.widthAnchor constraintEqualToConstant:224],
+        [ring.heightAnchor constraintEqualToConstant:224],
+        [innerRing.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [innerRing.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor constant:-12],
+        [innerRing.widthAnchor constraintEqualToConstant:164],
+        [innerRing.heightAnchor constraintEqualToConstant:164],
+        [self.eventTokenView.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [self.eventTokenView.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor constant:-12],
+        [self.eventTokenView.widthAnchor constraintEqualToConstant:154],
+        [self.eventTokenView.heightAnchor constraintEqualToConstant:154],
+        [phase.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor constant:20],
+        [phase.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor constant:-20],
+        [phase.bottomAnchor constraintEqualToAnchor:self.eventTokenView.topAnchor constant:-35],
+        [headline.topAnchor constraintEqualToAnchor:self.eventTokenView.bottomAnchor constant:35],
+        [headline.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor constant:18],
+        [headline.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor constant:-18],
+        [detail.topAnchor constraintEqualToAnchor:headline.bottomAnchor constant:12],
+        [detail.leadingAnchor constraintEqualToAnchor:overlay.leadingAnchor constant:32],
+        [detail.trailingAnchor constraintEqualToAnchor:overlay.trailingAnchor constant:-32]
+    ]];
+
+    [UIView animateWithDuration:1.0 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        overlay.alpha = 1.0;
+        phase.alpha = 1.0;
+        horizon.alpha = 1.0;
+        ring.alpha = 1.0;
+        innerRing.alpha = 0.8;
+    } completion:nil];
+    [UIView animateWithDuration:1.8 delay:0.2 usingSpringWithDamping:0.58 initialSpringVelocity:0.35 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        self.eventTokenView.alpha = 1.0;
+        self.eventTokenView.transform = CGAffineTransformIdentity;
+    } completion:nil];
+
+    CABasicAnimation *ringPulse = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+    ringPulse.fromValue = @0.82;
+    ringPulse.toValue = @1.22;
+    ringPulse.duration = 3.0;
+    ringPulse.autoreverses = YES;
+    ringPulse.repeatCount = HUGE_VALF;
+    [ring.layer addAnimation:ringPulse forKey:@"sgr.event.ringPulse"];
+    CABasicAnimation *corePulse = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    corePulse.fromValue = @0.42;
+    corePulse.toValue = @1.0;
+    corePulse.duration = 1.25;
+    corePulse.autoreverses = YES;
+    corePulse.repeatCount = HUGE_VALF;
+    [horizon.layer addAnimation:corePulse forKey:@"sgr.event.corePulse"];
+
+    self.eventStageTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(advanceFortniteLiveEvent) userInfo:nil repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:self.eventStageTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)advanceFortniteLiveEvent {
+    self.eventElapsed += 1;
+    NSInteger t = self.eventElapsed;
+    if (t == 5) {
+        self.eventPhaseLabel.text = @"THE ISLAND IS LOSING POWER";
+        self.eventHeadlineLabel.text = @"REALITY\nFRACTURE";
+        self.eventDetailLabel.text = @"The signal is breaking through. Stay with it.";
+        [self playFortniteEffect:1 volume:0.95];
+        [UIView animateWithDuration:1.0 animations:^{
+            self.eventTokenView.transform = CGAffineTransformMakeScale(1.18, 1.18);
+            self.eventCoreView.alpha = 0.72;
+        }];
+    } else if (t == 13) {
+        self.eventPhaseLabel.text = @"AN UNKNOWN ENERGY IS APPROACHING";
+        self.eventHeadlineLabel.text = @"THE TOKEN\nIS ACTIVATING";
+        self.eventDetailLabel.text = @"Every fragment is being pulled into one point.";
+        [self playFortniteEffect:4 volume:1.0];
+        [UIView animateWithDuration:1.1 animations:^{
+            self.eventTokenView.transform = CGAffineTransformMakeScale(0.82, 0.82);
+            self.eventTokenView.alpha = 0.75;
+            self.eventCoreView.transform = CGAffineTransformMakeScale(1.28, 1.28);
+        }];
+    } else if (t == 22) {
+        self.eventPhaseLabel.text = @"FINAL SEQUENCE";
+        self.eventHeadlineLabel.text = @"3… 2… 1…";
+        self.eventDetailLabel.text = @"THE LOOP IS REBOOTING";
+        [self playFortniteEffect:1 volume:1.0];
+        [UIView animateWithDuration:0.7 animations:^{
+            self.eventTokenView.transform = CGAffineTransformMakeScale(1.55, 1.55);
+            self.eventTokenView.alpha = 1.0;
+        }];
+    } else if (t == 27) {
+        self.eventPhaseLabel.text = @"SIGNAL RESTORED";
+        self.eventHeadlineLabel.text = @"OUT OF TIME";
+        self.eventDetailLabel.text = @"The golden signal has been secured. You were here.";
+        [self playFortniteEffect:4 volume:1.0];
+        [UIView animateWithDuration:0.25 animations:^{
+            self.eventOverlay.backgroundColor = UIColor.whiteColor;
+            self.eventTokenView.alpha = 0.0;
+            self.eventCoreView.alpha = 0.0;
+        } completion:^(BOOL finished) {
+            [UIView animateWithDuration:0.8 animations:^{
+                self.eventOverlay.backgroundColor = [UIColor colorWithRed:0.008 green:0.012 blue:0.035 alpha:1];
+                self.eventPhaseLabel.alpha = 1.0;
+                self.eventHeadlineLabel.alpha = 1.0;
+                self.eventDetailLabel.alpha = 1.0;
+            }];
+        }];
+    } else if (t == 33) {
+        self.eventPhaseLabel.text = @"EVENT COMPLETE";
+        self.eventHeadlineLabel.text = @"YOU MADE\nHISTORY";
+        self.eventDetailLabel.text = @"The Out of Time experience has ended.";
+        [UIView animateWithDuration:0.8 animations:^{
+            self.eventHeadlineLabel.transform = CGAffineTransformMakeScale(1.06, 1.06);
+        }];
+        UIButton *finish = [UIButton buttonWithType:UIButtonTypeSystem];
+        finish.translatesAutoresizingMaskIntoConstraints = NO;
+        finish.backgroundColor = [UIColor colorWithRed:1 green:0.77 blue:0.30 alpha:1];
+        finish.layer.cornerRadius = 16;
+        [finish setTitle:@"CLOSE EVENT" forState:UIControlStateNormal];
+        [finish setTitleColor:[UIColor colorWithRed:0.08 green:0.06 blue:0.025 alpha:1] forState:UIControlStateNormal];
+        finish.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBlack];
+        [finish addTarget:self action:@selector(closePage) forControlEvents:UIControlEventTouchUpInside];
+        [self.eventOverlay addSubview:finish];
+        [NSLayoutConstraint activateConstraints:@[
+            [finish.topAnchor constraintEqualToAnchor:self.eventDetailLabel.bottomAnchor constant:30],
+            [finish.centerXAnchor constraintEqualToAnchor:self.eventOverlay.centerXAnchor],
+            [finish.widthAnchor constraintEqualToConstant:170],
+            [finish.heightAnchor constraintEqualToConstant:50]
+        ]];
+    } else if (t >= 45) {
+        [self.eventStageTimer invalidate];
+        self.eventStageTimer = nil;
+    }
+}
+
 - (void)updateCountdown {
     NSCalendar *calendar = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
     calendar.timeZone = [NSTimeZone timeZoneWithName:@"America/New_York"];
@@ -671,16 +904,8 @@ static void sgr_presentFortniteEventPage(void) {
     NSDate *target = [calendar dateFromComponents:targetParts];
     NSInteger remaining = MAX(0, (NSInteger)ceil([target timeIntervalSinceNow]));
     if (remaining <= 0) {
-        if (!self.eventSoundPlayed) {
-            self.eventSoundPlayed = YES;
-            [self playFortniteEffect:4 volume:0.95];
-            [self.ambiencePlayer stop];
-        }
-        self.countdownLabel.text = @"00:00:00";
-        self.countdownCaption.text = @"THE LIVE EVENT IS STARTING";
-        self.eventValue.text = @"STARTING NOW";
-        [self.countdownTimer invalidate];
-        self.countdownTimer = nil;
+        if (!self.eventSoundPlayed) self.eventSoundPlayed = YES;
+        [self beginFortniteLiveEvent];
         return;
     }
     if (remaining <= 60 && remaining != self.lastSoundCountdownSecond) {
@@ -697,6 +922,8 @@ static void sgr_presentFortniteEventPage(void) {
 - (void)closePage {
     [self.countdownTimer invalidate];
     self.countdownTimer = nil;
+    [self.eventStageTimer invalidate];
+    self.eventStageTimer = nil;
     [self stopFortniteAudio];
     [self dismissViewControllerAnimated:YES completion:nil];
 }
@@ -705,12 +932,15 @@ static void sgr_presentFortniteEventPage(void) {
     [super viewWillDisappear:animated];
     [self.countdownTimer invalidate];
     self.countdownTimer = nil;
+    [self.eventStageTimer invalidate];
+    self.eventStageTimer = nil;
     [self stopFortniteAudio];
 }
 
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [self.countdownTimer invalidate];
+    [self.eventStageTimer invalidate];
     [self.ambiencePlayer stop];
     [self.effectPlayer stop];
 }
