@@ -16,6 +16,7 @@ static NSString * const kTaurusOnboardingCompleted =
 @property (nonatomic, strong) UILabel *descriptionLabel;
 @property (nonatomic, strong) UILabel *cardTitle;
 @property (nonatomic, strong) UILabel *cardDescription;
+@property (nonatomic, strong) UIImageView *featureIcon;
 @property (nonatomic, strong) UILabel *progressLabel;
 @property (nonatomic, strong) UIStackView *progressStack;
 @property (nonatomic, strong) UIButton *primaryButton;
@@ -326,19 +327,19 @@ static NSString * const kTaurusOnboardingCompleted =
         [iconBox.heightAnchor constraintEqualToConstant:49]
     ]];
 
-    UIImageView *featureIcon = [[UIImageView alloc] init];
-    featureIcon.image = [UIImage systemImageNamed:@"slider.horizontal.3"];
-    featureIcon.tintColor = [UIColor colorWithRed:0.78 green:0.86 blue:1 alpha:1];
-    featureIcon.contentMode = UIViewContentModeScaleAspectFit;
-    featureIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    self.featureIcon = [[UIImageView alloc] init];
+    self.featureIcon.image = [UIImage systemImageNamed:@"slider.horizontal.3"];
+    self.featureIcon.tintColor = [UIColor colorWithRed:0.78 green:0.86 blue:1 alpha:1];
+    self.featureIcon.contentMode = UIViewContentModeScaleAspectFit;
+    self.featureIcon.translatesAutoresizingMaskIntoConstraints = NO;
 
-    [iconBox addSubview:featureIcon];
+    [iconBox addSubview:self.featureIcon];
 
     [NSLayoutConstraint activateConstraints:@[
-        [featureIcon.centerXAnchor constraintEqualToAnchor:iconBox.centerXAnchor],
-        [featureIcon.centerYAnchor constraintEqualToAnchor:iconBox.centerYAnchor],
-        [featureIcon.widthAnchor constraintEqualToConstant:23],
-        [featureIcon.heightAnchor constraintEqualToConstant:23]
+        [self.featureIcon.centerXAnchor constraintEqualToAnchor:iconBox.centerXAnchor],
+        [self.featureIcon.centerYAnchor constraintEqualToAnchor:iconBox.centerYAnchor],
+        [self.featureIcon.widthAnchor constraintEqualToConstant:23],
+        [self.featureIcon.heightAnchor constraintEqualToConstant:23]
     ]];
 
     UIStackView *cardText = [[UIStackView alloc] init];
@@ -480,23 +481,7 @@ static NSString * const kTaurusOnboardingCompleted =
     [self.primaryButton setTitle:step[@"button"]
                         forState:UIControlStateNormal];
 
-    UIImageView *iconView = nil;
-
-    for (UIView *subview in self.subviews) {
-        for (UIView *nested in subview.subviews) {
-            for (UIView *candidate in nested.subviews) {
-                if ([candidate isKindOfClass:UIStackView.class]) {
-                    for (UIView *card in candidate.subviews) {
-                        if ([card isKindOfClass:UIImageView.class]) {
-                            iconView = (UIImageView *)card;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    (void)iconView;
+    self.featureIcon.image = [UIImage systemImageNamed:step[@"symbol"]];
 
     self.progressLabel.text =
         [NSString stringWithFormat:@"%02ld / 03",
