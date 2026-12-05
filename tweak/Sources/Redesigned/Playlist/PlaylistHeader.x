@@ -346,7 +346,7 @@ static void applyToolbar(UIView *headerRoot, BOOL hidden) {
     UIView *toolbar = SGRFindByIdentifier(headerRoot, @"Components.Header.UI.Toolbar.Content", &kToolbarKey);
     if (!toolbar) return;
     CGFloat targetAlpha = hidden ? 0.0 : 1.0;
-    if (fabs(toolbar.alpha - targetAlpha) > 0.01) {
+    if (toolbar.alpha != targetAlpha) {
         toolbar.alpha = targetAlpha;
         toolbar.userInteractionEnabled = !hidden;
         toolbar.accessibilityElementsHidden = hidden;
