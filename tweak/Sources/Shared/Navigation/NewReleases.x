@@ -13,17 +13,19 @@ static BOOL visibleView(UIView *view) {
     return YES;
 }
 
+static BOOL exactText(NSString *text, NSString *wanted) {
+    return [text isKindOfClass:NSString.class] && text.length &&
+           [text caseInsensitiveCompare:wanted] == NSOrderedSame;
+}
+
 static BOOL controlHasTitle(UIControl *control, NSString *wanted) {
-    if ([control.accessibilityLabel caseInsensitiveCompare:wanted] == NSOrderedSame) return YES;
-    if ([control isKindOfClass:UIButton.class]) {
-        NSString *title = [(UIButton *)control titleForState:UIControlStateNormal];
-        if ([title caseInsensitiveCompare:wanted] == NSOrderedSame) return YES;
-    }
+    if (exactText(control.accessibilityLabel, wanted)) return YES;
+    if ([control isKindOfClass:UIButton.class] &&
+        exactText([(UIButton *)control titleForState:UIControlStateNormal], wanted)) return YES;
     __block BOOL found = NO;
     SGForEachView(control, ^(UIView *view) {
         if (found || ![view isKindOfClass:UILabel.class]) return;
-        NSString *text = ((UILabel *)view).text;
-        if ([text caseInsensitiveCompare:wanted] == NSOrderedSame) found = YES;
+        if (exactText(((UILabel *)view).text, wanted)) found = YES;
     });
     return found;
 }
