@@ -476,10 +476,6 @@ static UIFont *tabular(UIFont *font) {
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
-    if (path.section == 0 && path.row == 1) {
-        [self.navigationController pushViewController:SGDSPPresetsPage() animated:YES];
-        return;
-    }
     SGDSPSetNumber(_row.key, path.row);
     [table reloadRowsAtIndexPaths:table.indexPathsForVisibleRows withRowAnimation:UITableViewRowAnimationNone];
 }
@@ -771,6 +767,10 @@ static UIView *valueAndChevron(NSString *text) {
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
+    if (path.section == 0 && path.row == 1) {
+        [self.navigationController pushViewController:SGDSPPresetsPage() animated:YES];
+        return;
+    }
     if (path.section == (NSInteger)_effects.count + 1) {
         [self confirmReset];
         return;
