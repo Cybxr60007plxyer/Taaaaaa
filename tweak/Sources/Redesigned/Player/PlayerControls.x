@@ -12,7 +12,7 @@ static CGFloat playGlyphSize(void) {
 }
 static const NSTimeInterval kTapTrust = 0.6;
 
-static char kPreviousKey, kNextKey, kPlayKey, kGlyphKey, kTakeKey, kRemainingKey;
+static char kPreviousKey, kNextKey, kPlayKey, kGlyphKey, kTakeKey, kRemainingKey, kAddToKey;
 static __weak UIView *sg_playView;
 static __weak UIButton *sg_playButton;
 static CFTimeInterval sg_tappedUntil;
@@ -227,6 +227,30 @@ static void playGlyph(UIView *host) {
     syncPlayGlyph(NO, YES);
 }
 
+static void appleMusicFavoriteStar(UIView *host) {
+    if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
+    UIView *button = SGRFindByIdentifier(host, @"Components.UI.AddToButton", &kAddToKey);
+    if (!button) {
+        logMissing(@"Components.UI.AddToButton");
+        return;
+    }
+
+    static Class icon;
+    if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
+    SGForEachView(button, ^(UIView *view) {
+        if (view == button) return;
+        if ([view isKindOfClass:UIImageView.class] || (icon && [view isKindOfClass:icon])) {
+            view.alpha = 0;
+            view.userInteractionEnabled = NO;
+            view.accessibilityElementsHidden = YES;
+        }
+    });
+
+    // Preserve Spotify's Add to Library tap target; replace only its visible glyph.
+    SGRGlyphView *star = glyphFor(button, @"star", 23.0);
+    keepOnTop(star, button);
+}
+
 %hook _TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit
 - (void)viewDidLayoutSubviews {
     %orig;
@@ -237,6 +261,7 @@ static void playGlyph(UIView *host) {
     skipGlyph(host, @"SPTNowPlayingPreviousTrackButton", &kPreviousKey, @"backward.fill");
     skipGlyph(host, @"SPTNowPlayingNextTrackButton", &kNextKey, @"forward.fill");
     playGlyph(host);
+    appleMusicFavoriteStar(host);
 }
 %end
 
