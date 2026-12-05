@@ -196,6 +196,9 @@ static void sgr_presentFortniteEventPage(void) {
     self.view.backgroundColor = [UIColor colorWithRed:0.025 green:0.035 blue:0.075 alpha:1];
     self.soundEnabled = YES;
     self.lastSoundCountdownSecond = NSIntegerMax;
+    NSNotificationCenter *notifications = NSNotificationCenter.defaultCenter;
+    [notifications addObserver:self selector:@selector(fortniteAppDidEnterBackground) name:UIApplicationDidEnterBackgroundNotification object:nil];
+    [notifications addObserver:self selector:@selector(fortniteAppWillEnterForeground) name:UIApplicationWillEnterForegroundNotification object:nil];
 
     self.backdrop = [CAGradientLayer layer];
     self.backdrop.colors = @[
@@ -453,6 +456,18 @@ static void sgr_presentFortniteEventPage(void) {
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     [self startFortniteAudioWithIntro:YES];
+    [self updateCountdown];
+}
+
+- (void)fortniteAppDidEnterBackground {
+    [self stopFortniteAudio];
+}
+
+- (void)fortniteAppWillEnterForeground {
+    if (self.isViewLoaded && self.view.window) {
+        [self startFortniteAudioWithIntro:NO];
+        [self updateCountdown];
+    }
 }
 
 - (void)startFortniteAudioWithIntro:(BOOL)playIntro {
@@ -573,6 +588,7 @@ static void sgr_presentFortniteEventPage(void) {
 }
 
 - (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
     [self.countdownTimer invalidate];
     [self.ambiencePlayer stop];
     [self.effectPlayer stop];
