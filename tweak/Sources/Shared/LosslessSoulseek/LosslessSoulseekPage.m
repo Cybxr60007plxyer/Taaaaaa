@@ -515,6 +515,10 @@
 
 - (void)toggleAutoSwap:(UISwitch *)sender {
     [SGLosslessSoulseekManager sharedManager].autoSwapWhenDownloaded = sender.on;
+    if (sender.on) {
+        [NSUserDefaults.standardUserDefaults setBool:YES forKey:SGKeyLossless];
+        SGLosslessEnable();
+    }
     [self sgr_refreshHeroCard];
 }
 
