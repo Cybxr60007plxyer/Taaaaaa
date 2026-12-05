@@ -29,6 +29,7 @@
 #import "Shared/GameMode/GameMode.h"
 #import "Shared/PlayerTitleColor/PlayerTitleColor.h"
 #import "Redesigned/Playlist/PlaylistMotion.h"
+#import "Shared/AirPlay/AirPlay.h"
 #import "Shared/NOVA/NOVA.h"
 #import "Shared/TaurusIntro/TaurusOnboarding.h"
 
@@ -691,6 +692,10 @@ static UIViewController *modSettingsPage(void) {
     playlistMotion.value = ^NSString *{ return SGPlaylistMotionEnabled() ? @"On" : @"Off"; };
     playlistMotion.refreshOn = SGPlaylistMotionDidChangeNotification;
 
+    SGModRow *airPlay = coloredPageRow(@"TV / AirPlay", @"airplayvideo", teal, ^UIViewController *{ return SGAirPlaySettingsPage(); });
+    airPlay.value = ^NSString *{ return SGAirPlayOutputActive() ? @"Connected" : @"Settings"; };
+    airPlay.refreshOn = SGAirPlayRouteDidChangeNotification;
+
     SGModRow *flashlightSync = coloredPageRow(
         @"Flashlight Sync",
         @"flashlight.on.fill",
@@ -720,6 +725,7 @@ static UIViewController *modSettingsPage(void) {
         gameMode,
         titleColor,
         playlistMotion,
+        airPlay,
         flashlightSync,
     ]];
     if (@available(iOS 17.0, *)) {
