@@ -235,19 +235,23 @@ static void appleMusicFavoriteStar(UIView *host) {
         return;
     }
 
-    static Class icon;
+    static Class icon, lottie;
     if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
+    if (!lottie) lottie = NSClassFromString(@"Lottie.LottieAnimationView");
     SGForEachView(button, ^(UIView *view) {
-        if (view == button) return;
-        if (![view isKindOfClass:SGRGlyphView.class] && ([view isKindOfClass:UIImageView.class] || (icon && [view isKindOfClass:icon]))) {
+        if (view == button || [view isKindOfClass:SGRGlyphView.class]) return;
+        BOOL nativeGlyph = [view isKindOfClass:UIImageView.class] || (icon && [view isKindOfClass:icon]);
+        BOOL nativeAnimation = (lottie && [view isKindOfClass:lottie]) || [NSStringFromClass(view.class) containsString:@"LottieAnimationView"];
+        if (nativeGlyph || nativeAnimation) {
             view.alpha = 0;
+            view.hidden = YES;
             view.userInteractionEnabled = NO;
             view.accessibilityElementsHidden = YES;
         }
     });
 
     // Preserve Spotify's Add to Library tap target; show saved state as a filled star.
-    BOOL added = NO;
+    BOOL added = button.isSelected;
     SGRReadAddTo(button, &added);
     SGRGlyphView *star = glyphFor(button, added ? @"star.fill" : @"star", 25.0);
     [star setSymbol:added ? @"star.fill" : @"star" animated:NO force:NO];
