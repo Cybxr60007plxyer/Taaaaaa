@@ -4,6 +4,7 @@
 #import "Headers/SPTPlayer.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "LiveActivity.h"
+#import "Shared/AirPlay/AirPlay.h"
 
 API_AVAILABLE(ios(17.0))
 @interface SGLiveActivityBridge : NSObject
@@ -140,6 +141,7 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
     checkSleepTimer(player, state, trackID);
 
     NSInteger view = SGInt(SGKeyLiveActivityView, SGLiveActivityLyrics);
+    if (view == SGLiveActivityLyrics && SGAirPlayOutputActive() && !SGFlag(SGKeyAirPlayLyricsEnabled, YES)) view = SGLiveActivityQueue;
     BOOL paused = state.isPaused;
     NSTimeInterval every = paused ? kPausedTick : kTick;
     if (sg_timer && sg_tickEvery != every) startTimer(every);
