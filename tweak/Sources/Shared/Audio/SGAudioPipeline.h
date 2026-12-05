@@ -1,4 +1,3 @@
-
 #pragma once
 
 #import <AudioToolbox/AudioToolbox.h>
@@ -11,6 +10,7 @@ typedef enum {
     SGAudioStageEffects,
     SGAudioStageHaptics,
     SGAudioStageFlashlight,
+    SGAudioStageVisualizer,
     SGAudioStageCount
 } SGAudioStage;
 
