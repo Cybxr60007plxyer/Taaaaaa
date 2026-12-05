@@ -43,6 +43,13 @@ static BOOL mixOrRecommendationContextAllowed(NSString *kind, NSArray<NSString *
 BOOL SGAutoMixContextAllowed(NSString *uri) {
     if (![uri isKindOfClass:NSString.class]) return NO;
     if ([uri hasPrefix:@"context://"]) uri = [uri substringFromIndex:10];
+
+    // A single-track/autoplay context can be represented by a track URI,
+    // or Spotify may omit the context URI entirely. Match AutoMix.x here.
+    if (uri.length == 0 || [uri hasPrefix:@"spotify:track:"]) {
+        return SGFlag(SGKeyAutoMixRadio, YES) || SGFlag(SGKeyAutoMixAutoplay, YES);
+    }
+
     NSArray<NSString *> *parts = [uri componentsSeparatedByString:@":"];
     if (parts.count < 3 || ![parts[0] isEqualToString:@"spotify"]) return NO;
     NSString *kind = parts[1];
