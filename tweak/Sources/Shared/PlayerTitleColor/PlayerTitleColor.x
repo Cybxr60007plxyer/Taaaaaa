@@ -9,7 +9,29 @@ static char kSGTitleGradientKey;
 static char kSGTitleMaskKey;
 
 static BOOL sgIsPlayerTitle(UILabel *label) {
-    return [label.accessibilityIdentifier isEqualToString:@"now-playing-title-label"];
+    if (!label) return NO;
+    if ([label.accessibilityIdentifier isEqualToString:@"now-playing-title-label"]) return YES;
+
+    // Spotify's redesigned player can expose the title as a TrackInfoInput
+    // label without the legacy accessibility identifier.
+    SPTPlayerState *state = SGPlayerState();
+    SPTPlayerTrack *track = state.track;
+    if (!track) return NO;
+
+    NSString *visible = label.text ?: label.accessibilityLabel ?: @"";
+    if (!visible.length) return NO;
+
+    if ([visible isEqualToString:track.trackTitle] ||
+        [visible isEqualToString:track.name]) return YES;
+
+    NSDictionary *metadata = [track.metadata isKindOfClass:NSDictionary.class]
+        ? track.metadata : nil;
+    NSString *albumURI = [metadata[@"album_uri"] isKindOfClass:NSString.class]
+        ? metadata[@"album_uri"] : nil;
+    NSDictionary *edit = SGTrackEditFor(SGURIString(track.URI), albumURI);
+    NSString *editedTitle = [edit[@"title"] isKindOfClass:NSString.class]
+        ? edit[@"title"] : nil;
+    return editedTitle.length && [visible isEqualToString:editedTitle];
 }
 
 static UIColor *sgSelectedTitleColor(void) {
