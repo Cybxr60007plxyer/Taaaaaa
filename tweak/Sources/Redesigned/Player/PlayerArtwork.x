@@ -143,7 +143,7 @@ static void syncLocalCanvasOnCover(UIView *cover, CGFloat cornerRadius) {
 static void syncAllLocalCanvases(void) {
     for (UIView *tilt in sg_tilts.allObjects) {
         UIView *cover = coverIn(tilt);
-        if (cover) syncLocalCanvasOnCover(cover, coverRadius);
+        if (cover) syncLocalCanvasOnCover(cover, SGRRadiusArtwork);
     }
 }
 
