@@ -329,7 +329,16 @@ static void glassUp(UIView *box, const void *key) {
     SGRGlassCapsuleInside(box, key, size, NO);
 }
 
-static void applyToolbar(UIView *headerRoot) {
+static BOOL playlistScrolledDown(UIView *view) {
+    for (UIView *parent = view; parent; parent = parent.superview) {
+        if (![parent isKindOfClass:UICollectionView.class]) continue;
+        UICollectionView *list = (UICollectionView *)parent;
+        return list.contentOffset.y + list.adjustedContentInset.top > 24.0;
+    }
+    return NO;
+}
+
+static void applyToolbar(UIView *headerRoot, BOOL hidden) {
     static char kFieldKey, kSortBoxKey, kFieldGlassKey, kSortGlassKey;
     UIView *toolbar = SGRFindByIdentifier(headerRoot, @"Components.Header.UI.Toolbar.Content", &kToolbarKey);
     if (!toolbar) return;
@@ -461,6 +470,15 @@ static UIView *layoutIn(UIView *root) {
     UIView *button = (UIView *)self;
     if (button.layer.hidden || ![button.accessibilityIdentifier isEqualToString:@"header-play-button"]) return;
     if (SGRPlaylistHeaderOf(button)) conceal(button);
+}
+%end
+
+%hook _TtC35ListUXPlatform_FreeTierPlaylistImpl32FTPTouchCancellingCollectionView
+- (void)setContentOffset:(CGPoint)offset {
+    %orig;
+    UIViewController *headerVC = SGRPlaylistHeaderOf((UIView *)self);
+    UIView *layout = layoutIn(headerVC.viewIfLoaded);
+    if (layout) applyHeader(layout);
 }
 %end
 
