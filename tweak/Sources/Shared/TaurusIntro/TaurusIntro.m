@@ -1,6 +1,7 @@
 #import "TaurusIntro.h"
 #import "TaurusOnboarding.h"
 #import <QuartzCore/QuartzCore.h>
+#import <math.h>
 
 @interface TaurusIntro ()
 
