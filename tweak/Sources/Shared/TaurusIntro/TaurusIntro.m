@@ -11,6 +11,13 @@
 @property (nonatomic, strong) UILabel *wordmark;
 @property (nonatomic, strong) UILabel *romanNumeral;
 @property (nonatomic, strong) UIView *brandLine;
+@property (nonatomic, strong) CAShapeLayer *orbitRingOne;
+@property (nonatomic, strong) CAShapeLayer *orbitRingTwo;
+@property (nonatomic, strong) CAShapeLayer *progressTrack;
+@property (nonatomic, strong) CAShapeLayer *progressFill;
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UILabel *statusDetailLabel;
+@property (nonatomic, strong) NSMutableArray<CALayer *> *starLayers;
 
 @end
 
@@ -46,6 +53,7 @@
         self.clipsToBounds = YES;
 
         [self setupBackground];
+        [self setupAtmosphere];
         [self setupEmblem];
         [self setupBranding];
     }
@@ -76,6 +84,53 @@
     ];
     self.ambientGlow.locations = @[@0, @0.48, @1];
     [self.layer addSublayer:self.ambientGlow];
+}
+
+#pragma mark - Atmosphere
+
+- (void)setupAtmosphere {
+    self.starLayers = [NSMutableArray array];
+    for (NSInteger i = 0; i < 34; i++) {
+        CALayer *star = [CALayer layer];
+        CGFloat size = (i % 7 == 0) ? 2.4 : 1.25;
+        star.bounds = CGRectMake(0, 0, size, size);
+        star.cornerRadius = size * 0.5;
+        star.backgroundColor = [UIColor colorWithWhite:1 alpha:(i % 4 == 0) ? 0.72 : 0.34].CGColor;
+        star.opacity = 0;
+        [self.layer addSublayer:star];
+        [self.starLayers addObject:star];
+    }
+
+    self.orbitRingOne = [CAShapeLayer layer];
+    self.orbitRingOne.bounds = CGRectMake(0, 0, 400, 400);
+    self.orbitRingOne.path = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(18, 108, 364, 184)].CGPath;
+    self.orbitRingOne.fillColor = UIColor.clearColor.CGColor;
+    self.orbitRingOne.strokeColor = [UIColor colorWithRed:0.56 green:0.68 blue:0.94 alpha:0.20].CGColor;
+    self.orbitRingOne.lineWidth = 0.8;
+    self.orbitRingOne.opacity = 0;
+    [self.layer addSublayer:self.orbitRingOne];
+
+    self.orbitRingTwo = [CAShapeLayer layer];
+    self.orbitRingTwo.bounds = CGRectMake(0, 0, 400, 400);
+    self.orbitRingTwo.path = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(42, 76, 316, 248)].CGPath;
+    self.orbitRingTwo.fillColor = UIColor.clearColor.CGColor;
+    self.orbitRingTwo.strokeColor = [UIColor colorWithRed:0.72 green:0.80 blue:1 alpha:0.12].CGColor;
+    self.orbitRingTwo.lineWidth = 0.7;
+    self.orbitRingTwo.opacity = 0;
+    [self.layer addSublayer:self.orbitRingTwo];
+
+    for (NSInteger i = 0; i < 4; i++) {
+        CALayer *marker = [CALayer layer];
+        marker.bounds = CGRectMake(0, 0, 3.5, 3.5);
+        marker.cornerRadius = 1.75;
+        marker.backgroundColor = [UIColor colorWithRed:0.76 green:0.85 blue:1 alpha:0.9].CGColor;
+        marker.shadowColor = [UIColor colorWithRed:0.55 green:0.72 blue:1 alpha:1].CGColor;
+        marker.shadowOpacity = 0.9;
+        marker.shadowRadius = 5;
+        marker.position = CGPointMake(200 + cos((M_PI * 2.0 * i) / 4.0) * 184,
+                                      200 + sin((M_PI * 2.0 * i) / 4.0) * 92);
+        [self.orbitRingOne addSublayer:marker];
+    }
 }
 
 #pragma mark - Emblem geometry
@@ -430,6 +485,40 @@
         [UIColor colorWithRed:0.52 green:0.62 blue:0.82 alpha:0.65];
     self.brandLine.alpha = 0;
     [self addSubview:self.brandLine];
+
+    self.statusLabel = [[UILabel alloc] init];
+    self.statusLabel.text = @"PREPARING YOUR EXPERIENCE";
+    self.statusLabel.textAlignment = NSTextAlignmentCenter;
+    self.statusLabel.textColor = [UIColor colorWithRed:0.68 green:0.77 blue:0.94 alpha:0.86];
+    self.statusLabel.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightMedium];
+    self.statusLabel.alpha = 0;
+    [self addSubview:self.statusLabel];
+
+    self.statusDetailLabel = [[UILabel alloc] init];
+    self.statusDetailLabel.text = @"PERSONALIZED AUDIO  •  TAURUS CORE";
+    self.statusDetailLabel.textAlignment = NSTextAlignmentCenter;
+    self.statusDetailLabel.textColor = [UIColor colorWithWhite:1 alpha:0.34];
+    self.statusDetailLabel.font = [UIFont systemFontOfSize:8 weight:UIFontWeightMedium];
+    self.statusDetailLabel.alpha = 0;
+    [self addSubview:self.statusDetailLabel];
+
+    self.progressTrack = [CAShapeLayer layer];
+    self.progressTrack.fillColor = UIColor.clearColor.CGColor;
+    self.progressTrack.strokeColor = [UIColor colorWithWhite:1 alpha:0.12].CGColor;
+    self.progressTrack.lineWidth = 1.4;
+    self.progressTrack.lineCap = kCALineCapRound;
+    [self.layer addSublayer:self.progressTrack];
+
+    self.progressFill = [CAShapeLayer layer];
+    self.progressFill.fillColor = UIColor.clearColor.CGColor;
+    self.progressFill.strokeColor = [UIColor colorWithRed:0.68 green:0.79 blue:1 alpha:0.95].CGColor;
+    self.progressFill.lineWidth = 1.4;
+    self.progressFill.lineCap = kCALineCapRound;
+    self.progressFill.strokeEnd = 0;
+    self.progressFill.shadowColor = [UIColor colorWithRed:0.48 green:0.66 blue:1 alpha:1].CGColor;
+    self.progressFill.shadowOpacity = 0.85;
+    self.progressFill.shadowRadius = 4;
+    [self.layer addSublayer:self.progressFill];
 }
 
 #pragma mark - Layout
@@ -481,6 +570,31 @@
         width - 40,
         20
     );
+
+    CGRect orbitFrame = CGRectMake((width - emblemSize) * 0.5,
+                                   centerY - emblemSize * 0.5,
+                                   emblemSize, emblemSize);
+    self.orbitRingOne.position = CGPointMake(CGRectGetMidX(orbitFrame), CGRectGetMidY(orbitFrame));
+    self.orbitRingOne.transform = CATransform3DMakeScale(emblemSize / 400.0, emblemSize / 400.0, 1);
+    self.orbitRingTwo.position = self.orbitRingOne.position;
+    self.orbitRingTwo.transform = CATransform3DMakeScale(emblemSize / 400.0, emblemSize / 400.0, 1);
+
+    for (NSUInteger i = 0; i < self.starLayers.count; i++) {
+        CALayer *star = self.starLayers[i];
+        CGFloat x = fmod((CGFloat)(i * 73 + 19), MAX(width - 28, 1)) + 14;
+        CGFloat y = fmod((CGFloat)(i * 47 + 31), MAX(height - 90, 1)) + 35;
+        star.position = CGPointMake(x, y);
+    }
+
+    CGFloat statusY = MIN(height - 92, MAX(CGRectGetMaxY(self.romanNumeral.frame) + 46, height * 0.79));
+    self.statusLabel.frame = CGRectMake(18, statusY, width - 36, 14);
+    self.statusDetailLabel.frame = CGRectMake(18, statusY + 19, width - 36, 12);
+
+    CGFloat barWidth = MIN(width * 0.34, 132);
+    CGFloat barY = statusY + 43;
+    UIBezierPath *barPath = [UIBezierPath bezierPathWithRoundedRect:CGRectMake((width - barWidth) * 0.5, barY, barWidth, 1.4) cornerRadius:1];
+    self.progressTrack.path = barPath.CGPath;
+    self.progressFill.path = barPath.CGPath;
 }
 
 #pragma mark - Animation
@@ -544,8 +658,56 @@
         self.romanNumeral.alpha = 1;
     } completion:nil];
 
-    [UIView animateWithDuration:0.7
-                          delay:3.0
+    CABasicAnimation *orbitA = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    orbitA.fromValue = @0;
+    orbitA.toValue = @(M_PI * 2.0);
+    orbitA.duration = 12.0;
+    orbitA.repeatCount = HUGE_VALF;
+    [self.orbitRingOne addAnimation:orbitA forKey:@"orbitRotation"];
+
+    CABasicAnimation *orbitB = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    orbitB.fromValue = @0;
+    orbitB.toValue = @(-M_PI * 2.0);
+    orbitB.duration = 18.0;
+    orbitB.repeatCount = HUGE_VALF;
+    [self.orbitRingTwo addAnimation:orbitB forKey:@"counterOrbit"];
+
+    CABasicAnimation *ringReveal = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    ringReveal.fromValue = @0;
+    ringReveal.toValue = @1;
+    ringReveal.duration = 1.2;
+    [self.orbitRingOne addAnimation:ringReveal forKey:@"ringReveal"];
+    [self.orbitRingTwo addAnimation:ringReveal forKey:@"ringReveal"];
+    self.orbitRingOne.opacity = 1;
+    self.orbitRingTwo.opacity = 1;
+
+    for (NSUInteger i = 0; i < self.starLayers.count; i++) {
+        CALayer *star = self.starLayers[i];
+        CABasicAnimation *twinkle = [CABasicAnimation animationWithKeyPath:@"opacity"];
+        twinkle.fromValue = @0.12;
+        twinkle.toValue = @((i % 3 == 0) ? 0.95 : 0.58);
+        twinkle.duration = 1.1 + (i % 5) * 0.34;
+        twinkle.autoreverses = YES;
+        twinkle.repeatCount = HUGE_VALF;
+        twinkle.beginTime = CACurrentMediaTime() + (i % 9) * 0.11;
+        [star addAnimation:twinkle forKey:@"starTwinkle"];
+    }
+
+    [UIView animateWithDuration:0.7 delay:0.9 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        self.statusLabel.alpha = 1;
+        self.statusDetailLabel.alpha = 1;
+    } completion:nil];
+
+    CABasicAnimation *progress = [CABasicAnimation animationWithKeyPath:@"strokeEnd"];
+    progress.fromValue = @0;
+    progress.toValue = @1;
+    progress.duration = 3.65;
+    progress.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [self.progressFill addAnimation:progress forKey:@"launchProgress"];
+    self.progressFill.strokeEnd = 1;
+
+    [UIView animateWithDuration:0.8
+                          delay:4.05
                         options:UIViewAnimationOptionCurveEaseInOut
                      animations:^{
         self.alpha = 0;
