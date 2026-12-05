@@ -12,7 +12,7 @@ static CGFloat playGlyphSize(void) {
 }
 static const NSTimeInterval kTapTrust = 0.6;
 
-static char kPreviousKey, kNextKey, kPlayKey, kGlyphKey, kTakeKey, kRemainingKey, kAddToKey;
+static char kPreviousKey, kNextKey, kPlayKey, kGlyphKey, kTakeKey, kRemainingKey, kAddToKey, kShuffleKey, kRepeatKey;
 static __weak UIView *sg_playView;
 static __weak UIButton *sg_playButton;
 static CFTimeInterval sg_tappedUntil;
@@ -288,8 +288,8 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
     sg_controlsHost = host;
     skipGlyph(host, @"SPTNowPlayingPreviousTrackButton", &kPreviousKey, @"backward.fill");
     skipGlyph(host, @"SPTNowPlayingNextTrackButton", &kNextKey, @"forward.fill");
-    appleMusicToggleGlyph(host, @"Components.UI.ShuffleButton", &kPreviousKey, @"shuffle");
-    appleMusicToggleGlyph(host, @"Nowplaying-RepeatButton", &kNextKey, @"repeat");
+    appleMusicToggleGlyph(host, @"Components.UI.ShuffleButton", &kShuffleKey, @"shuffle");
+    appleMusicToggleGlyph(host, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
     playGlyph(host);
 }
 %end
