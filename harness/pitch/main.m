@@ -176,7 +176,7 @@ static void runPull(float rate, float semitones, bool varispeed, UInt32 slice) {
     printf("pull %-9s rate %.2f %+6.2f st, slices %4u: %6.1f Hz (want %6.1f, %+.2f%%), consumed %.3fx, residual %6.1f dB, delay %4zu frames (unit %.1f ms), largest pull %u, failures %u\n",
            varispeed ? "varispeed" : "timepitch", rate, varispeed ? 12 * log2(rate) : semitones, slice, measured, expected, (measured / expected - 1) * 100,
            consumedRate, residual(left + (size_t)kRate, (size_t)kRate * 2, measured), onset(left, total), SGTimePitchLatency(unit) * 1000,
-           SGTimePitchLargestPull(unit), SGTimePitchFailures(unit), SGTimePitchLastError(unit));
+           SGTimePitchLargestPull(unit), SGTimePitchUnderruns(unit), SGTimePitchFailures(unit), SGTimePitchLastError(unit));
     free(left);
     free(right);
 }
