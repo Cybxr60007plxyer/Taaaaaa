@@ -110,8 +110,9 @@ static NSData *sgr_fortniteAudioData(NSUInteger kind) {
             double noise = sin(2.0 * M_PI * 1733.0 * t) * 0.45
                 + sin(2.0 * M_PI * 2311.0 * t) * 0.30
                 + sin(2.0 * M_PI * 3191.0 * t) * 0.25;
-            double snare = (act > 0.0 && ((barBeat > 1.0 && barBeat < 1.08)
-                || (barBeat > 3.0 && barBeat < 3.08)))
+            BOOL snareHit = ((barBeat > 1.0) && (barBeat < 1.08))
+                || ((barBeat > 3.0) && (barBeat < 3.08));
+            double snare = (act > 0.0 && snareHit)
                 ? noise * snareEnvelope * (act == 1.0 ? 0.12 : 0.23) : 0.0;
             double hatPhase = fmod(t, beat * 0.5);
             double hatEnvelope = exp(-hatPhase * 75.0);
