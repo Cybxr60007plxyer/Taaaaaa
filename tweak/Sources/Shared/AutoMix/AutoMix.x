@@ -389,7 +389,13 @@ static void sgEmitMixTelemetry(SPTPlayerState *state) {
         }
     });
     if (!SGAutoMixEnabled()) return orig;
-    return sgComputedBlendSeconds(baseToUse);
+
+    // Spotify stores audioCrossfadeTime in milliseconds. The AutoMix
+    // calculation works in seconds, so convert in both directions.
+    NSInteger baseSeconds = baseToUse > 1000
+        ? (NSInteger)llround((double)baseToUse / 1000.0)
+        : baseToUse;
+    return sgComputedBlendSeconds(baseSeconds) * 1000;
 }
 - (void)setAudioAutomix:(BOOL)value {
     SGAutoMixPreferenceChanged(self, @"automix", @(value));
