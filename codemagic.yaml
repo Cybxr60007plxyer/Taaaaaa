@@ -33,7 +33,7 @@ workflows:
         script: |
           set -euo pipefail
           python3 scripts/extract-flags.py decrypted.ipa
-          grep -q '^const SGFlagDef SGFlagTable\\[\\] = {' tweak/Sources/Shared/Flags/SGFlagList.m
+          grep -q '^const SGFlagDef SGFlagTable\[\] = {' tweak/Sources/Shared/Flags/SGFlagList.m
           grep -q '^const NSUInteger SGFlagCount =' tweak/Sources/Shared/Flags/SGFlagList.m
       - name: Build NOVA llama.cpp static engine
         script: |
