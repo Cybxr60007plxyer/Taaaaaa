@@ -349,6 +349,23 @@ static void appleMusicArrangeControls(UIView *host) {
 }
 %end
 
+static void scheduleAppleMusicToggleRefresh(UIView *host) {
+    if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
+    __weak UIView *weakHost = host;
+    // Spotify can recreate native toggle artwork after the control's own
+    // animation/layout pass, which can run after the parent controller's pass.
+    const NSTimeInterval delays[] = {0.05, 0.16, 0.35, 0.70};
+    for (NSUInteger i = 0; i < sizeof(delays) / sizeof(delays[0]); i++) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delays[i] * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            UIView *currentHost = weakHost;
+            if (!currentHost.window || SGAppearanceModeStored() != SGAppearanceModeAppleMusic) return;
+            appleMusicToggleGlyph(currentHost, @"Components.UI.ShuffleButton", &kShuffleKey, @"shuffle");
+            appleMusicToggleGlyph(currentHost, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
+        });
+    }
+}
+
 %hook _TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit
 - (void)viewDidLayoutSubviews {
     %orig;
@@ -362,6 +379,7 @@ static void appleMusicArrangeControls(UIView *host) {
     appleMusicToggleGlyph(host, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
     playGlyph(host);
     appleMusicArrangeControls(host);
+    scheduleAppleMusicToggleRefresh(host);
 }
 %end
 
