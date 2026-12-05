@@ -162,7 +162,7 @@ static NSString *const kSGPrefMinBitDepth = @"spotifyglass.lossless.minBitDepth"
     if (count > 0) {
         return [NSString stringWithFormat:@"%ld files", (long)count];
     }
-    return self.preferFLAC ? @"FLAC" : @"ALAC";
+    return @"Search Soulseek";
 }
 
 - (void)startDownloadForTitle:(NSString *)title
@@ -182,7 +182,7 @@ static NSString *const kSGPrefMinBitDepth = @"spotifyglass.lossless.minBitDepth"
     xfer.album = album;
     xfer.uri = uri;
     xfer.duration = duration;
-    xfer.format = self.preferFLAC ? @"FLAC" : @"ALAC";
+    xfer.format = @"Lossless";
     xfer.bitrateOrRate = (self.minimumBitDepth == 24) ? @"24-bit Lossless" : @"16-bit Lossless";
     xfer.peerUser = @"Soulseek";
     xfer.statusText = @"Connecting to Soulseek...";
@@ -200,7 +200,11 @@ static NSString *const kSGPrefMinBitDepth = @"spotifyglass.lossless.minBitDepth"
             __strong SGLosslessSoulseekTransfer *t = weakXfer;
             if (!strongSelf || !t) return;
             t.progress = MAX(0.0, MIN(1.0, fraction));
-            if (source.length > 0) t.peerUser = source;
+            if (source.length > 0) {
+                t.peerUser = source;
+                NSString *actualFormat = [[source componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet] firstObject];
+                if ([actualFormat isEqualToString:@"FLAC"] || [actualFormat isEqualToString:@"M4A"]) t.format = actualFormat;
+            }
             switch (phase) {
                 case SLProgressSearching:
                     t.statusText = @"Searching Soulseek peers...";
