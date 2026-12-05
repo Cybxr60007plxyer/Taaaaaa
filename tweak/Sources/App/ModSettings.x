@@ -27,6 +27,7 @@
 #import "Pages.h"
 #import "Shared/AutoMix/AutoMix.h"
 #import "Shared/GameMode/GameMode.h"
+#import "Shared/PlayerTitleColor/PlayerTitleColor.h"
 #import "Shared/NOVA/NOVA.h"
 #import "Shared/TaurusIntro/TaurusOnboarding.h"
 
@@ -681,6 +682,10 @@ static UIViewController *modSettingsPage(void) {
     gameMode.value = ^NSString *{ return SGGameModeSummary(); };
     gameMode.refreshOn = SGGameModeDidChangeNotification;
 
+    SGModRow *titleColor = coloredPageRow(@"Player title color", @"textformat", purple, ^UIViewController *{ return SGPlayerTitleColorSettingsPage(); });
+    titleColor.value = ^NSString *{ return SGInt(SGKeyPlayerTitleColorMode, 0) == 1 ? @"Rainbow" : @"Custom color"; };
+    titleColor.refreshOn = SGPlayerTitleColorDidChangeNotification;
+
     SGModRow *flashlightSync = coloredPageRow(
         @"Flashlight Sync",
         @"flashlight.on.fill",
@@ -708,6 +713,7 @@ static UIViewController *modSettingsPage(void) {
         nova,
         autoMix,
         gameMode,
+        titleColor,
         flashlightSync,
     ]];
     if (@available(iOS 17.0, *)) {
