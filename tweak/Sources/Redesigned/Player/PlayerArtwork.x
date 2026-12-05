@@ -359,7 +359,7 @@ static void watchHold(UIView *tilt) {
     plate.alpha = mp3Style ? 0.0 : 1.0;
     // The same value an animation in flight is heading to, so a layout pass never cuts one short.
     scaleCover(tilt, currentScale());
-    syncLocalCanvasOnCover(cover, SGRRadiusArtwork);
+    syncLocalCanvasOnCover(cover, coverRadius);
 
     static dispatch_once_t once;
     dispatch_once(&once, ^{ SGLog(@"redesign player: cover %@ rounded %.0f with a shadow plate, scale %.2f", NSStringFromClass(cover.class), SGRRadiusArtwork, currentScale()); });
