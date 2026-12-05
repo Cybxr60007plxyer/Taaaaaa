@@ -527,6 +527,7 @@ static void sgr_presentFortniteEventPage(void) {
         if (!image) return;
         dispatch_async(dispatch_get_main_queue(), ^{
             self.tokenImageView.image = image;
+            self.eventTokenView.image = image;
         });
     }] resume];
 
@@ -851,16 +852,23 @@ static void sgr_presentFortniteEventPage(void) {
         self.eventHeadlineLabel.text = @"OUT OF TIME";
         self.eventDetailLabel.text = @"The golden signal has been secured. You were here.";
         [self playFortniteEffect:4 volume:1.0];
-        [UIView animateWithDuration:0.25 animations:^{
-            self.eventOverlay.backgroundColor = UIColor.whiteColor;
+        UIView *flash = [[UIView alloc] initWithFrame:self.eventOverlay.bounds];
+        flash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        flash.backgroundColor = UIColor.whiteColor;
+        flash.alpha = 0.0;
+        [self.eventOverlay addSubview:flash];
+        [UIView animateWithDuration:0.12 animations:^{
+            flash.alpha = 1.0;
             self.eventTokenView.alpha = 0.0;
             self.eventCoreView.alpha = 0.0;
         } completion:^(BOOL finished) {
-            [UIView animateWithDuration:0.8 animations:^{
-                self.eventOverlay.backgroundColor = [UIColor colorWithRed:0.008 green:0.012 blue:0.035 alpha:1];
+            [UIView animateWithDuration:0.75 animations:^{
+                flash.alpha = 0.0;
                 self.eventPhaseLabel.alpha = 1.0;
                 self.eventHeadlineLabel.alpha = 1.0;
                 self.eventDetailLabel.alpha = 1.0;
+            } completion:^(BOOL completed) {
+                [flash removeFromSuperview];
             }];
         }];
     } else if (t == 33) {
