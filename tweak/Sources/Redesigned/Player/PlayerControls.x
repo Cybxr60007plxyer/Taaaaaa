@@ -227,6 +227,10 @@ static void playGlyph(UIView *host) {
     syncPlayGlyph(NO, YES);
 }
 
+static BOOL appleMusicControlSelected(UIView *view) {
+    return [view isKindOfClass:UIControl.class] && ((UIControl *)view).selected;
+}
+
 static void appleMusicFavoriteStar(UIView *host) {
     if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
     UIView *button = SGRFindByIdentifier(host, @"Components.UI.AddToButton", &kAddToKey);
@@ -251,7 +255,7 @@ static void appleMusicFavoriteStar(UIView *host) {
     });
 
     // Preserve Spotify's Add to Library tap target; show saved state as a filled star.
-    BOOL added = button.isSelected;
+    BOOL added = appleMusicControlSelected(button);
     SGRReadAddTo(button, &added);
     SGRGlyphView *star = glyphFor(button, added ? @"star.fill" : @"star", 25.0);
     [star setSymbol:added ? @"star.fill" : @"star" animated:NO force:NO];
@@ -289,7 +293,7 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
     });
     SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
     // Apple Music marks enabled shuffle/repeat in its accent; inactive controls stay secondary.
-    glyph.tintColor = button.isSelected ? (SGRAccentColor() ?: SGRPrimary()) : SGRSecondary();
+    glyph.tintColor = appleMusicControlSelected(button) ? (SGRAccentColor() ?: SGRPrimary()) : SGRSecondary();
     keepOnTop(glyph, button);
 }
 
