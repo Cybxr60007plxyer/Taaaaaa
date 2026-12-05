@@ -43,18 +43,21 @@ BOOL SGNOVAEngineLoadModelAtPath(const char *path) {
         }
 
         struct llama_model_params modelParams = llama_model_default_params();
-        modelParams.n_gpu_layers = llama_supports_gpu_offload() ? 99 : 0;
+        // Keep model weights on CPU on iPhone: full Metal offload can exhaust the app's memory budget
+        // before llama.cpp returns a context, leaving NOVA stuck in a generic load-failed state.
+        modelParams.n_gpu_layers = 0;
         modelParams.load_mode = LLAMA_LOAD_MODE_MMAP;
         SGNOVAModel = llama_model_load_from_file(path, modelParams);
         if (!SGNOVAModel) return;
 
         struct llama_context_params contextParams = llama_context_default_params();
-        contextParams.n_ctx = 1024;
-        contextParams.n_batch = 256;
-        contextParams.n_ubatch = 128;
-        contextParams.n_threads = 4;
-        contextParams.n_threads_batch = 4;
-        contextParams.offload_kqv = true;
+        // LFM2.5-1.2B is memory-heavy on older iPhones; use a smaller context and batch.
+        contextParams.n_ctx = 512;
+        contextParams.n_batch = 128;
+        contextParams.n_ubatch = 64;
+        contextParams.n_threads = 3;
+        contextParams.n_threads_batch = 3;
+        contextParams.offload_kqv = false;
 
         SGNOVAContext = llama_init_from_model(SGNOVAModel, contextParams);
         if (!SGNOVAContext) {
