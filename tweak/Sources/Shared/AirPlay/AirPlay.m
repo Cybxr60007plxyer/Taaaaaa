@@ -15,6 +15,10 @@ BOOL SGAirPlayOutputActive(void) {
 }
 
 UIViewController *SGAirPlaySettingsPage(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if ([defaults objectForKey:SGKeyAirPlayLyricsEnabled] == nil) [defaults setBool:YES forKey:SGKeyAirPlayLyricsEnabled];
+    if ([defaults objectForKey:SGKeyAirPlayShowVideoSwitch] == nil) [defaults setBool:YES forKey:SGKeyAirPlayShowVideoSwitch];
+
     SGModRow *flashlight = SGOptionRow(@"Flashlight Sync on AirPlay",
         @"Allow the iPhone flashlight to pulse while audio is routed to AirPlay", SGKeyAirPlayFlashlightEnabled);
     flashlight.changed = ^(BOOL on) { SGFlashlightSyncSettingsChanged(); };
