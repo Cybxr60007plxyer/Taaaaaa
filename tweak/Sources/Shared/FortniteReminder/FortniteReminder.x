@@ -425,7 +425,6 @@ static void sgr_presentFortniteEventPage(void) {
         });
     }] resume];
 
-    [self updateCountdown];
     self.countdownTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(updateCountdown) userInfo:nil repeats:YES];
 }
 
