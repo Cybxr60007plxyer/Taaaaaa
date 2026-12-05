@@ -420,7 +420,9 @@
         unsigned long long bytes = [item[@"size"] unsignedLongLongValue];
         NSString *size = bytes >= 1000000000 ? [NSString stringWithFormat:@"%.2f GB", bytes / 1e9] : [NSString stringWithFormat:@"%.1f MB", bytes / 1e6];
         cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@", item[@"title"] ?: @"Unknown track", item[@"format"] ?: @"Lossless"];
-        cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@ · %@", item[@"artist"].length ? item[@"artist"] : @"Unknown artist", size, item[@"peer"] ?: @"Soulseek peer"];
+        NSString *artist = [item[@"artist"] isKindOfClass:[NSString class]] ? item[@"artist"] : @"";
+        NSString *peer = [item[@"peer"] isKindOfClass:[NSString class]] ? item[@"peer"] : @"";
+        cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@ · %@", artist.length ? artist : @"Unknown artist", size, peer.length ? peer : @"Soulseek peer"];
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         return cell;
     }
