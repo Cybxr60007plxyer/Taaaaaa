@@ -40,10 +40,18 @@ static void sgApplyPlayerTitleColor(UILabel *label) {
             mask = [CATextLayer layer];
             gradient.mask = mask;
             objc_setAssociatedObject(label, &kSGTitleMaskKey, mask, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            CABasicAnimation *animation = [CABasicAnimation animationWithKeyPath:@"locations"];
-            animation.fromValue = @[@0, @0.2, @0.4, @0.6, @0.8, @1];
-            animation.toValue = @[@1, @1.2, @1.4, @1.6, @1.8, @2];
-            animation.duration = 4.0;
+            CABasicAnimation *animation = [CABasicAnimation animationWithKeyPath:@"colors"];
+            animation.fromValue = gradient.colors;
+            animation.toValue = @[
+                (id)[UIColor colorWithRed:0.18 green:0.62 blue:1 alpha:1].CGColor,
+                (id)[UIColor colorWithRed:0.72 green:0.28 blue:1 alpha:1].CGColor,
+                (id)[UIColor colorWithRed:1 green:0.12 blue:0.35 alpha:1].CGColor,
+                (id)[UIColor colorWithRed:1 green:0.68 blue:0.12 alpha:1].CGColor,
+                (id)[UIColor colorWithRed:0.25 green:0.95 blue:0.48 alpha:1].CGColor,
+                (id)[UIColor colorWithRed:0.18 green:0.62 blue:1 alpha:1].CGColor
+            ];
+            animation.duration = 3.5;
+            animation.autoreverses = YES;
             animation.repeatCount = HUGE_VALF;
             [gradient addAnimation:animation forKey:@"taurus.title.rainbow"];
         }
