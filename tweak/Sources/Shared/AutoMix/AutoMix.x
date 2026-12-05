@@ -181,7 +181,7 @@ static NSInteger sgComputedBlendSeconds(NSInteger configured) {
 }
 
 static id sgFilterPayload(id obj) {
-    if (!obj || !SGAutoMixEnabled() || !SGAutoMixAvoidRepeatsEnabled()) {
+    if (!obj || !SGAutoMixAvoidRepeatsEnabled()) {
         return obj;
     }
     sgLoadRecentHistoryIfNeeded();
@@ -251,7 +251,7 @@ static id sgFilterPayload(id obj) {
 
 static id sgPrepareContext(id context) {
     id copied = SGAutoMixCopyContext(context);
-    if (!copied || !SGAutoMixEnabled()) return copied;
+    if (!copied || (!SGAutoMixEnabled() && !SGAutoMixAvoidRepeatsEnabled())) return copied;
     id filtered = sgFilterPayload(copied);
     return filtered ?: copied;
 }
