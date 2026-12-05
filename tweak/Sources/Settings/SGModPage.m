@@ -648,7 +648,7 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     }
     cell.contentConfiguration = content;
     BOOL leading = row.symbol || row.image;
-    cell.separatorInset = UIEdgeInsetsMake(0, leading ? (tile ? 58 : 48) : 16, 0, 0);
+    cell.separatorInset = UIEdgeInsetsMake(0, leading ? (row.symbol ? 58 : 48) : 16, 0, 0);
     showProgress(cell, row, NO);
 
     if (row.key) {
