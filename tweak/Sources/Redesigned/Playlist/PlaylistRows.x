@@ -58,11 +58,26 @@ static void applyRow(UIView *cell) {
         if (frame.size.width > 0) leading = CGRectGetMaxX(frame) + kHairlineGap;
     }
 
+    UIView *title = identified(row, @"Track.Row.Content.Title", &kTitleKey);
     UIView *subtitle = identified(row, @"Track.Row.Content.Subtitle", &kSubtitleKey);
+    BOOL appleMusic = SGAppearanceModeStored() == SGAppearanceModeAppleMusic;
+    SGForEachView(title, ^(UIView *v) {
+        if (![v isKindOfClass:UILabel.class]) return;
+        UILabel *label = (UILabel *)v;
+        UIFont *font = appleMusic
+            ? [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold]
+            : [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
+        if (![label.font isEqual:font]) label.font = font;
+        label.textColor = SGRPrimary();
+        label.lineBreakMode = NSLineBreakByTruncatingTail;
+    });
     SGForEachView(subtitle, ^(UIView *v) {
         if (![v isKindOfClass:UILabel.class]) return;
         UILabel *label = (UILabel *)v;
+        UIFont *font = [UIFont systemFontOfSize:appleMusic ? 13 : 14 weight:UIFontWeightRegular];
+        if (![label.font isEqual:font]) label.font = font;
         if (![label.textColor isEqual:SGRSecondary()]) label.textColor = SGRSecondary();
+        label.lineBreakMode = NSLineBreakByTruncatingTail;
     });
 
     applyHairline(row, leading);
