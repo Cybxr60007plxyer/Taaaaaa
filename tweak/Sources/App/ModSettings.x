@@ -555,7 +555,7 @@ static void sg_attachVisualizerToView(UIView *view) {
     _mastheadByline.textColor = [UIColor colorWithWhite:1 alpha:0.68];
 
     _mastheadMeta = [UILabel new];
-    _mastheadMeta.text = [NSString stringWithFormat:@"VERSION  %@", SG_VERSION];
+    _mastheadMeta.text = [NSString stringWithFormat:@"VERSION  %@", [NSString stringWithUTF8String:SG_VERSION]];
     _mastheadMeta.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightMedium];
     _mastheadMeta.textColor = [UIColor colorWithWhite:1 alpha:0.42];
     _mastheadMeta.textAlignment = NSTextAlignmentRight;
