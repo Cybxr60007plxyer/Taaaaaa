@@ -1,30 +1,8 @@
-// Player redesign: the Visualizer background, a calm spectrum of what is playing behind the player, in the
-// cover's colors, over the Fluid field held still (PlayerField.x keeps the field Fluid for this choice, as for
-// Animated, so the ⋯ menu moves between all six background styles without a restart).
-//
-// The sound is Spotify's output as it plays, read on the render thread through the audio effects' notify
-// (SGAudioSetOutputReader, Shared/AudioEffects/AudioEffects.h) into SGRSpectrum.m's bands. Here, on the main
-// thread, a display link reads the bands, brings them to a share of the song's own loudness (the loudest band of
-// the last few seconds at the top, so a quiet track moves as much as a loud one), eases each band up quickly
-// and down slowly, and draws two soft hills across the foot of the screen, mirrored about its middle, the bass
-// in the middle and the treble at either edge: a slow one behind, a quicker one in front. Each is a gradient of
-// the cover's colors (SGRPalette's flow colors, kept dark enough that white text on them stays over 5.5:1)
-// masked by a shape layer, so the render server does the drawing and the app only hands it two paths a frame.
-//
-// It moves only while it is in a window, Spotify is in front, the player is not opening or closing, Low Power
-// Mode is off and the song plays; a pause lets the hills settle and the link stops, and nothing is read from
-// the sound while it is stopped. At most 60 frames a second, 30 while the lyrics, which have a link of their own,
-// are open and the hills are blurred behind them, and with Reduce Motion 15, with every band easing over
-// seconds. While the player opens or closes the link is down, and comes back only once the animation is over:
-// a link at 60 would hold the transition's 120 Hz down with it.
-//
-// ponytail: the hills follow what the output is handed, which a Bluetooth headset plays a fifth of a second or
-// so later. Music Haptics schedules for the output latency; do the same here if the beat looks early on AirPods.
-//
-// Threading: main thread only, but for the reader, which runs on the render thread.
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/AudioEffects/AudioEffects.h"
+#import "Shared/Audio/SGAudioPipeline.h"
+#import <stdatomic.h>
 #import "Shared/Player/PlayerEvents.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SpeedPitch.h"
@@ -32,35 +10,31 @@
 #import "SGRSpectrum.h"
 
 enum { kBands = SGRSpectrumBands, kPoints = 2 * kBands - 1 };
-// The loudness a band is drawn against: the loudest band of late at the top, kRange dB under it at the floor,
-// the top falling kPeakFall dB a second after a loud passage and never under kPeakFloor, so silence stays flat.
 static const float kRange = 40, kPeakFall = 4, kPeakFloor = -60;
-// A rise toward the treble, in dB a band (three bands an octave), since music has less there: a tuning knob.
 static const float kTilt = 0.6f;
-// How quickly a band eases toward its level, up and down, in seconds; the hill behind is slower. With Reduce
-// Motion both ease over kStillEase.
 static const double kFrontUp = 0.08, kFrontDown = 0.4, kBackUp = 0.3, kBackDown = 0.9, kStillEase = 3;
-// No new bands for this long reads as silence (a pause, a stall, a tap that never ran).
 static const double kStale = 0.3;
-// The hills' height at their tallest and at rest, as shares of the screen's height; the one behind is taller.
 static const CGFloat kFrontHeight = 0.24, kBackHeight = 0.3, kRestHeight = 0.012;
-// Below this every band has settled (under 2 pt at the top of the front hill), and a paused song's link can stop.
 static const float kSettled = 0.02f;
-// Each band shares this much with either neighbor, twice over, so one loud band is a hill and not a spike.
 static const float kSpread = 0.25f;
 static const NSTimeInterval kTransitionSlack = 0.05;
 
+#define SGKeyVisualizerStyle @"spotifyglass.taurus.visualizer.style"
+#define SGNotificationVisualizerStyleDidChange @"com.spotifyglass.taurus.visualizer.styleDidChange"
+
+static NSString *SGRVisCurrentStyle(void) {
+    NSString *s = [NSUserDefaults.standardUserDefaults stringForKey:SGKeyVisualizerStyle];
+    return s.length > 0 ? s : @"Hills";
+}
+
 static NSUInteger sg_readers;
 
-// The reader on while any view is moving, so nothing is analyzed while none is.
 static void needReader(BOOL need) {
     if (need) {
         if (sg_readers++ == 0) {
             SGRSpectrumPrepare();
-            /* no audio reader */
         }
     } else if (sg_readers && --sg_readers == 0) {
-        /* no audio reader */
     }
 }
 
@@ -69,15 +43,13 @@ static NSDictionary *noActions(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSNull *off = NSNull.null;
-        none = @{@"bounds": off, @"position": off, @"frame": off, @"path": off, @"colors": off};
+        none = @{@"bounds": off, @"position": off, @"frame": off, @"path": off, @"colors": off, @"transform": off};
     });
     return none;
 }
 
 @interface SGRVisualiserView : UIView <SGPlayerStateObserver>
-// Where the hills stand, in points from the top: the screen's foot in the player. 0 is the bounds' foot.
 @property (nonatomic) CGFloat baseline;
-// The height the hills are a share of; 0 is the bounds' height.
 @property (nonatomic) CGFloat screenHeight;
 @property (nonatomic, readonly) BOOL blurred;
 - (void)setBlurred:(BOOL)blurred animated:(BOOL)animated;
@@ -86,7 +58,7 @@ static NSDictionary *noActions(void) {
 @end
 
 @implementation SGRVisualiserView {
-    UIView *_content;   // the hills, faded in and out as one
+    UIView *_content;
     CAGradientLayer *_backFill, *_frontFill;
     CAShapeLayer *_backShape, *_frontShape;
     UIVisualEffectView *_lyricsBlur;
@@ -98,9 +70,9 @@ static NSDictionary *noActions(void) {
     uint64_t _generation;
     CFTimeInterval _fresh, _last;
     NSUInteger _palette;
+    NSString *_style;
 }
 
-// As PlayerMotion.x: what fades is the effect view's effect, never its alpha or an ancestor's.
 static UIBlurEffect *blurEffect(void) {
     return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
 }
@@ -138,6 +110,7 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
     self.userInteractionEnabled = NO;
     self.accessibilityElementsHidden = YES;
     _peak = kPeakFloor;
+    _style = SGRVisCurrentStyle();
     _content = [[UIView alloc] initWithFrame:frame];
     _backShape = [CAShapeLayer layer];
     _backFill = fill(_backShape);
@@ -159,6 +132,7 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
     }
     [center addObserver:self selector:@selector(artworkChanged) name:SGRNowPlayingArtworkDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(updateBlurOpacity) name:SGRPlayerBlurOpacityDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(styleChanged) name:SGNotificationVisualizerStyleDidChange object:nil];
     [self updateBlurOpacity];
     SGRObservePlayerTransition(self, ^(id owner) { [owner updateMotion]; }, ^(id owner) { [owner updateMotion]; });
     SGAddPlayerStateObserver(self);
@@ -172,6 +146,15 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
     [_link invalidate];
 }
 
+- (void)styleChanged {
+    NSString *next = SGRVisCurrentStyle();
+    if ([_style isEqualToString:next]) return;
+    _style = next;
+    _idle = NO;
+    [self draw];
+    [self updateMotion];
+}
+
 - (void)updateBlurOpacity {
     CGFloat opacity = MIN(100, MAX(0, SGInt(SGRKeyPlayerVisualiserBlurOpacity, 100))) / 100.0;
     _lyricsBlurAnimator = setBlurIntensity(_lyricsBlur, _lyricsBlurAnimator, _lyricsRequested ? opacity : 0);
@@ -180,8 +163,6 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
 
 #pragma mark - color
 
-// Bottom left, the whole cover and bottom right in front, the top two behind, so the hills read as the cover's
-// lower half under its upper.
 - (void)applyColors:(NSArray<UIColor *> *)colors {
     if (colors.count < 5) return;
     _frontFill.colors = @[(id)colors[2].CGColor, (id)colors[4].CGColor, (id)colors[3].CGColor];
@@ -201,7 +182,6 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
             [view applyColors:palette.flowColors];
             return;
         }
-        // The colors cross over as the field's do.
         [CATransaction begin];
         [CATransaction setAnimationDuration:SGRCrossfade];
         [CATransaction setAnimationTimingFunction:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut]];
@@ -275,7 +255,6 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
     [self updateMotion];
 }
 
-// The power state is reported off the main thread.
 - (void)updateMotionSoon {
     dispatch_async(dispatch_get_main_queue(), ^{ [self updateMotion]; });
 }
@@ -285,8 +264,10 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
     return YES;
 }
 
-// Moving while it may and there is something to show: the song playing, or the hills still settling after it
-// stopped. While the player animates, it comes back once the animation is expected to be over.
+- (BOOL)nebulaDrifting {
+    return [[_style ?: @"Hills" lowercaseString] isEqualToString:@"nebula"];
+}
+
 - (void)updateMotion {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(updateMotion) object:nil];
     BOOL front = UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
@@ -294,11 +275,11 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
     NSTimeInterval wait = SGPlayerTransitionEnds() - CACurrentMediaTime();
     if (may && (wait > 0 || SGRPlayerIsTransitioning())) {
         may = NO;
-        // Without an expected end, the transition's ended notification brings it back.
         if (wait > 0) [self performSelector:@selector(updateMotion) withObject:nil afterDelay:wait + kTransitionSlack inModes:@[NSRunLoopCommonModes]];
     }
     BOOL playing = !SGPlayerState().isPaused;
-    [self setMoving:may && (playing || !self.settled)];
+    BOOL nebulaActive = may && [self nebulaDrifting];
+    [self setMoving:may && (playing || !self.settled || nebulaActive)];
     [self setReading:may && playing];
 }
 
@@ -315,8 +296,6 @@ static CAGradientLayer *fill(CAShapeLayer *shape) {
             [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
             _last = 0;
         }
-        // Calmer behind the lyrics, whose own link runs at the display's rate, and calmest with Reduce Motion.
-        // While a playing song sends nothing (a stall, or no tap at all), a few frames a second watch for it.
         float most = _idle ? 4 : SGRReduceMotion() ? 15 : _lyricsBlur.effect ? 30 : 60;
         _link.preferredFrameRateRange = CAFrameRateRangeMake(most / 2, most, most);
     } else if (_link) {
@@ -364,9 +343,8 @@ static float ease(float value, float target, double dt, double up, double down) 
         _back[band] = ease(_back[band], target, dt, still ? kStillEase : kBackUp, still ? kStillEase : kBackDown);
     }
     [self draw];
-    BOOL idle = silent && self.settled;
+    BOOL idle = silent && self.settled && ![self nebulaDrifting];
     if (idle && !_idle) {
-        // The last step down to rest, too small to see, so a settled hill is drawn exactly at rest.
         memset(_front, 0, sizeof _front);
         memset(_back, 0, sizeof _back);
         [self draw];
@@ -379,7 +357,6 @@ static float ease(float value, float target, double dt, double up, double down) 
 
 #pragma mark - drawing
 
-// A smooth line through the points (Catmull-Rom as cubic Béziers), closed down to the foot of the bounds.
 static CGPathRef hillPath(const CGPoint *points, int count, CGFloat foot) {
     CGMutablePathRef path = CGPathCreateMutable();
     CGPathMoveToPoint(path, NULL, points[0].x, foot);
@@ -394,13 +371,97 @@ static CGPathRef hillPath(const CGPoint *points, int count, CGFloat foot) {
     return path;
 }
 
-// The bass in the middle, each band out to either side, the treble at the edges; a band's height eased in so
-// quiet bands lie low and only the strong ones stand up.
-static void shape(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat baseline, CGFloat foot, CGFloat tallest, CGFloat rest) {
+static void shapeHills(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat baseline, CGFloat foot, CGFloat tallest, CGFloat rest) {
     CGPoint points[kPoints];
     for (int i = 0; i < kPoints; i++) {
         float value = bands[abs(i - (kBands - 1))];
         CGFloat height = rest + (tallest - rest) * powf(value, 1.2f);
+        points[i] = CGPointMake(width * i / (kPoints - 1), baseline - height);
+    }
+    CGPathRef path = hillPath(points, kPoints, foot);
+    layer.path = path;
+    CGPathRelease(path);
+}
+
+static void shapeBars(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat baseline, CGFloat foot, CGFloat tallest, CGFloat rest) {
+    CGMutablePathRef path = CGPathCreateMutable();
+    CGFloat slot = width / kPoints;
+    CGFloat barW = MIN(slot * 0.78, MAX(1.5, slot * 0.58));
+    CGFloat pad = MAX(0, (slot - barW) * 0.5);
+    CGFloat radius = MIN(barW * 0.5, 4.0);
+    for (int i = 0; i < kPoints; i++) {
+        float value = bands[abs(i - (kBands - 1))];
+        CGFloat h = rest + (tallest - rest) * powf(value, 1.15f);
+        CGFloat x = i * slot + pad;
+        CGFloat y = baseline - h;
+        CGFloat rectH = MAX(rest, foot - y);
+        UIBezierPath *bar = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(x, y, barW, rectH)
+                                                byRoundingCorners:UIRectCornerTopLeft | UIRectCornerTopRight
+                                                      cornerRadii:CGSizeMake(radius, radius)];
+        CGPathAddPath(path, NULL, bar.CGPath);
+    }
+    layer.path = path;
+    CGPathRelease(path);
+}
+
+static void shapeHalo(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat centerY, CGFloat maxRadius, CGFloat baseRadius, BOOL outer) {
+    CGPoint outside[kPoints], inside[kPoints];
+    CGPoint center = CGPointMake(width * 0.5, centerY);
+    CGFloat ringWidth = outer ? MAX(7.0, baseRadius * 0.18) : MAX(5.0, baseRadius * 0.14);
+    for (int i = 0; i < kPoints; i++) {
+        int band = abs(i - (kBands - 1));
+        CGFloat value = MIN(1.0, MAX(0.0, bands[band]));
+        CGFloat radius = baseRadius + (maxRadius - baseRadius) * powf(value, 0.85f);
+        CGFloat angle = (CGFloat)(2.0 * M_PI * i / kPoints) - (CGFloat)M_PI_2;
+        CGFloat outerRadius = radius + ringWidth * 0.5;
+        CGFloat innerRadius = MAX(1.0, radius - ringWidth * 0.5);
+        outside[i] = CGPointMake(center.x + cosf(angle) * outerRadius, center.y + sinf(angle) * outerRadius);
+        inside[i] = CGPointMake(center.x + cosf(angle) * innerRadius, center.y + sinf(angle) * innerRadius);
+    }
+    CGMutablePathRef path = CGPathCreateMutable();
+    CGPathMoveToPoint(path, NULL, outside[0].x, outside[0].y);
+    for (int i = 1; i < kPoints; i++) CGPathAddLineToPoint(path, NULL, outside[i].x, outside[i].y);
+    CGPathCloseSubpath(path);
+    CGPathMoveToPoint(path, NULL, inside[kPoints - 1].x, inside[kPoints - 1].y);
+    for (int i = kPoints - 2; i >= 0; i--) CGPathAddLineToPoint(path, NULL, inside[i].x, inside[i].y);
+    CGPathCloseSubpath(path);
+    layer.fillRule = kCAFillRuleEvenOdd;
+    layer.path = path;
+    CGPathRelease(path);
+}
+
+static void shapeOrbit(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat centerY,
+                       CGFloat innerRadius, CGFloat tallest, CGFloat rest) {
+    CGMutablePathRef path = CGPathCreateMutable();
+    CGFloat centerX = width * 0.5;
+    CGFloat slot = (CGFloat)(2.0 * M_PI / kPoints);
+    CGFloat barWidth = MIN(7.0, MAX(2.0, width * 0.014));
+    for (int i = 0; i < kPoints; i++) {
+        int band = abs(i - (kBands - 1));
+        CGFloat value = MIN(1.0, MAX(0.0, bands[band]));
+        CGFloat height = rest + (tallest - rest) * powf(value, 0.9f);
+        CGRect rect = CGRectMake(centerX - barWidth * 0.5, centerY - innerRadius - height,
+                                 barWidth, height);
+        UIBezierPath *bar = [UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:barWidth * 0.5];
+        CGFloat angle = -((CGFloat)M_PI_2) + slot * i;
+        CGAffineTransform transform = CGAffineTransformMakeTranslation(centerX, centerY);
+        transform = CGAffineTransformRotate(transform, angle);
+        transform = CGAffineTransformTranslate(transform, -centerX, -centerY);
+        CGPathAddPath(path, &transform, bar.CGPath);
+    }
+    layer.fillRule = kCAFillRuleNonZero;
+    layer.path = path;
+    CGPathRelease(path);
+}
+static void shapeNebula(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloat baseline, CGFloat foot, CGFloat tallest, CGFloat rest, BOOL back) {
+    CGPoint points[kPoints];
+    CFTimeInterval t = CACurrentMediaTime() * (back ? 0.45 : 0.85);
+    for (int i = 0; i < kPoints; i++) {
+        int idx = abs(i - (kBands - 1));
+        float value = bands[idx];
+        CGFloat wave = sin(t + i * 0.35 + (back ? 1.2 : 0.0)) * 0.18 + cos(t * 0.7 - i * 0.22) * 0.12;
+        CGFloat norm = MIN(1.0, MAX(0.0, powf(value, 1.1f) + wave * (0.25 + value * 0.75)));
+        CGFloat height = rest + (tallest - rest) * norm;
         points[i] = CGPointMake(width * i / (kPoints - 1), baseline - height);
     }
     CGPathRef path = hillPath(points, kPoints, foot);
@@ -414,10 +475,36 @@ static void shape(CAShapeLayer *layer, const float *bands, CGFloat width, CGFloa
     CGFloat baseline = _baseline > 0 ? _baseline : bounds.size.height;
     CGFloat screen = _screenHeight > 0 ? _screenHeight : bounds.size.height;
     CGFloat foot = MAX(baseline, bounds.size.height), rest = round(screen * kRestHeight);
+    NSString *style = _style ?: @"Hills";
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    shape(_backShape, _back, bounds.size.width, baseline, foot, screen * kBackHeight, rest * 1.5);
-    shape(_frontShape, _front, bounds.size.width, baseline, foot, screen * kFrontHeight, rest);
+    if ([style isEqualToString:@"Bars"]) {
+        _backFill.opacity = 0.45f;
+        shapeBars(_backShape, _back, bounds.size.width, baseline, foot, screen * kBackHeight, rest * 1.5);
+        shapeBars(_frontShape, _front, bounds.size.width, baseline, foot, screen * kFrontHeight, rest);
+    } else if ([style isEqualToString:@"Halo"]) {
+        _backFill.opacity = 0.50f;
+        CGFloat centerY = baseline - screen * 0.18;
+        CGFloat maxR = MIN(bounds.size.width, screen) * 0.28;
+        CGFloat baseR = MIN(bounds.size.width, screen) * 0.07;
+        shapeHalo(_backShape, _back, bounds.size.width, centerY, maxR * 1.15, baseR * 1.2, YES);
+        shapeHalo(_frontShape, _front, bounds.size.width, centerY, maxR * 0.85, baseR * 0.85, NO);
+    } else if ([style isEqualToString:@"Orbit"]) {
+        _backFill.opacity = 0.42f;
+        CGFloat centerY = baseline - screen * 0.22;
+        shapeOrbit(_backShape, _back, bounds.size.width, centerY, screen * 0.055, screen * 0.13, rest * 1.5);
+        shapeOrbit(_frontShape, _front, bounds.size.width, centerY, screen * 0.105, screen * 0.18, rest);
+    } else if ([style isEqualToString:@"Nebula"]) {
+        _backFill.opacity = 0.65f;
+        shapeNebula(_backShape, _back, bounds.size.width, baseline, foot, screen * (kBackHeight * 1.15), rest * 2.0, YES);
+        shapeNebula(_frontShape, _front, bounds.size.width, baseline, foot, screen * (kFrontHeight * 1.15), rest * 1.4, NO);
+    } else {
+        _backFill.opacity = 0.55f;
+        _backShape.fillRule = kCAFillRuleNonZero;
+        _frontShape.fillRule = kCAFillRuleNonZero;
+        shapeHills(_backShape, _back, bounds.size.width, baseline, foot, screen * kBackHeight, rest * 1.5);
+        shapeHills(_frontShape, _front, bounds.size.width, baseline, foot, screen * kFrontHeight, rest);
+    }
     [CATransaction commit];
 }
 
@@ -434,15 +521,12 @@ BOOL SGRPlayerVisualiserShowing(void) {
             && SGRPlayerAnimatedFallback() == SGRPlayerBackgroundVisualiser);
 }
 
-// One preview view, reused: the Player page tears its old one down on every tap of the background control,
-// and each of those teardowns races the display link and the palette read it had just started.
 UIView *SGRPlayerVisualiserPreview(void) {
     static SGRVisualiserView *view;
     if (!view) view = [[SGRVisualiserView alloc] initWithFrame:CGRectZero];
     return view;
 }
 
-// The hills from the top of the field to the foot of its bleed, standing on the screen's foot.
 static void layOut(SGRArtworkField *field) {
     if (sg_view.superview != field) [field addSubview:sg_view];
     else if (field.subviews.lastObject != sg_view) [field bringSubviewToFront:sg_view];
@@ -456,8 +540,6 @@ static void layOut(SGRArtworkField *field) {
 
 void SGRPlayerVisualiserUpdate(void) {
     SGRArtworkField *field = SGRPlayerField();
-    // Not over an Animated artwork clip still playing: the Player page can change the choice under it, which the
-    // player takes up when it next starts.
     BOOL wanted = SGRPlayerVisualiserShowing() && field && !SGRPlayerMotionShowing();
     if (!wanted) {
         SGRVisualiserView *old = sg_view;
@@ -478,4 +560,46 @@ void SGRPlayerVisualiserUpdate(void) {
         BOOL blurred = SGRPlayerLyricsOpen() && SGRPlayerMotionLyricsBlurEnabled();
         if (blurred != sg_view.blurred) [sg_view setBlurred:blurred animated:sg_view.window != nil];
     }
+}
+#pragma mark - audio output
+
+static AudioStreamBasicDescription sg_visualizerOutputFormat;
+static atomic_bool sg_visualizerOutputFormatValid;
+
+static void SGRVisualizerPrepareOutput(AudioUnit output) {
+    AudioStreamBasicDescription format = {0};
+    UInt32 size = sizeof(format);
+    bool valid = AudioUnitGetProperty(output, kAudioUnitProperty_StreamFormat,
+        kAudioUnitScope_Input, 0, &format, &size) == noErr &&
+        format.mFormatID == kAudioFormatLinearPCM &&
+        (format.mFormatFlags & kAudioFormatFlagIsFloat) &&
+        format.mBitsPerChannel == 32 &&
+        format.mChannelsPerFrame >= 1 && format.mChannelsPerFrame <= 2 &&
+        format.mSampleRate > 0;
+    if (valid) {
+        sg_visualizerOutputFormat = format;
+        atomic_store_explicit(&sg_visualizerOutputFormatValid, true, memory_order_release);
+        SGRSpectrumPrepare();
+    } else {
+        atomic_store_explicit(&sg_visualizerOutputFormatValid, false, memory_order_release);
+    }
+}
+
+static OSStatus SGRVisualizerRenderedOutput(void *context, AudioUnitRenderActionFlags *flags,
+    const AudioTimeStamp *time, UInt32 bus, UInt32 frames, AudioBufferList *data) {
+    if (!flags || !data || !frames || bus != 0 ||
+        !(*flags & kAudioUnitRenderAction_PostRender) ||
+        (*flags & kAudioUnitRenderAction_PostRenderError) ||
+        !atomic_load_explicit(&sg_visualizerOutputFormatValid, memory_order_acquire)) return noErr;
+    SGRSpectrumFeedAudioBufferList(data, frames, &sg_visualizerOutputFormat);
+    return noErr;
+}
+
+__attribute__((constructor))
+static void SGRInstallVisualizerAudio(void) {
+    static const SGAudioProcessor processor = {
+        SGRVisualizerPrepareOutput,
+        SGRVisualizerRenderedOutput
+    };
+    SGAudioPipelineRegister(SGAudioStageVisualizer, &processor);
 }

@@ -92,6 +92,21 @@ static void dropDJHeading(UIView *content) {
     }
 }
 
+static BOOL isLatestReleasesSection(UIView *content) {
+    __block BOOL found = NO;
+    SGForEachView(content, ^(UIView *view) {
+        if (found) return;
+        NSString *text = nil;
+        if ([view isKindOfClass:UILabel.class]) text = ((UILabel *)view).text;
+        if (!text.length) text = view.accessibilityLabel;
+        if ([text isKindOfClass:NSString.class] &&
+            [[text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] caseInsensitiveCompare:@"Latest releases"] == NSOrderedSame) {
+            found = YES;
+        }
+    });
+    return found;
+}
+
 static SGRHomeKind kindOf(UIView *content, NSString **rootName) {
     UIView *root = content.subviews.firstObject.subviews.firstObject;
     if (!root) return SGRHomeKindPending;
@@ -101,7 +116,11 @@ static SGRHomeKind kindOf(UIView *content, NSString **rootName) {
     if (shelf && [root isKindOfClass:shelf]) return SGRHomeKindKeep;
     if ([root isKindOfClass:UICollectionView.class]) return gridKind((UICollectionView *)root);
     if ([root isKindOfClass:UIStackView.class]) return stackKind((UIStackView *)root);
-    if ([NSStringFromClass(root.class) containsString:@"MediumCardAnimatingLayout"]) return SGRHomeKindDrop;
+    if ([NSStringFromClass(root.class) containsString:@"MediumCardAnimatingLayout"]) {
+        // Spotify renders Following's Latest releases shelf with a medium-density root on some builds.
+        // Keep that specific music section while continuing to collapse video/episode preview cards.
+        return isLatestReleasesSection(content) ? SGRHomeKindKeep : SGRHomeKindDrop;
+    }
     return SGRHomeKindPending;
 }
 

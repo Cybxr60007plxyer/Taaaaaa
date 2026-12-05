@@ -9,7 +9,7 @@ static const CGFloat kMinHero = 120, kMinCover = 80;
 static char kCoverKey, kMetaKey, kPlayKey, kLayoutKey, kToolbarKey, kScrimKey, kBarScrimKey;
 static char kIndependentActionsKey;
 static char kShuffleKey, kAddKey, kDownloadKey, kInfoKey, kBlockHeightKey, kBlockWatchedKey;
-static char kHeroKey, kHeroHeightKey, kRestPlaneKey, kRowKey, kRowWatchedKey, kMoreKey, kCreatorKey, kPinnedMoreKey, kSortKey;
+static char kHeroKey, kHeroHeightKey, kRestPlaneKey, kRowKey, kRowWatchedKey, kMoreKey, kCreatorKey, kPinnedMoreKey, kSortKey, kPlaylistScrollKey;
 
 #pragma mark - finding things
 
@@ -329,10 +329,28 @@ static void glassUp(UIView *box, const void *key) {
     SGRGlassCapsuleInside(box, key, size, NO);
 }
 
-static void applyToolbar(UIView *headerRoot) {
+static BOOL playlistScrolledDown(UIView *view) {
+    UIView *page = SGRPlaylistPageOf(view);
+    NSNumber *known = objc_getAssociatedObject(page, &kPlaylistScrollKey);
+    if (known) return known.boolValue;
+    for (UIView *parent = view; parent; parent = parent.superview) {
+        if (![parent isKindOfClass:UICollectionView.class]) continue;
+        UICollectionView *list = (UICollectionView *)parent;
+        return list.contentOffset.y + list.adjustedContentInset.top > 24.0;
+    }
+    return NO;
+}
+
+static void applyToolbar(UIView *headerRoot, BOOL hidden) {
     static char kFieldKey, kSortBoxKey, kFieldGlassKey, kSortGlassKey;
     UIView *toolbar = SGRFindByIdentifier(headerRoot, @"Components.Header.UI.Toolbar.Content", &kToolbarKey);
     if (!toolbar) return;
+    CGFloat targetAlpha = hidden ? 0.0 : 1.0;
+    if (toolbar.alpha != targetAlpha) {
+        toolbar.alpha = targetAlpha;
+        toolbar.userInteractionEnabled = !hidden;
+        toolbar.accessibilityElementsHidden = hidden;
+    }
     UIView *field = SGRFindByIdentifier(toolbar, @"Components.Header.UI.Toolbar.SearchField", &kFieldKey);
     glassUp(field, &kFieldGlassKey);
     glassUp(SGRFindByIdentifier(toolbar, @"Components.Header.UI.Toolbar.ButtonContainer", &kSortBoxKey), &kSortGlassKey);
@@ -408,7 +426,7 @@ static void applyHeader(UIView *layout) {
     if (!block) return;
 
     UIView *plane = applyBackground(layout);
-    applyToolbar(headerRoot);
+    applyToolbar(headerRoot, playlistScrolledDown(layout));
     applyScrims(headerRoot);
     SGRHeaderInfo *info = applyInfo(block, headerRoot, headerVC);
 
@@ -461,6 +479,18 @@ static UIView *layoutIn(UIView *root) {
     UIView *button = (UIView *)self;
     if (button.layer.hidden || ![button.accessibilityIdentifier isEqualToString:@"header-play-button"]) return;
     if (SGRPlaylistHeaderOf(button)) conceal(button);
+}
+%end
+
+%hook _TtC35ListUXPlatform_FreeTierPlaylistImpl32FTPTouchCancellingCollectionView
+- (void)setContentOffset:(CGPoint)offset {
+    %orig;
+    UIView *page = SGRPlaylistPageOf((UIView *)self);
+    if (page) objc_setAssociatedObject(page, &kPlaylistScrollKey,
+        @(((UIScrollView *)self).contentOffset.y + ((UIScrollView *)self).adjustedContentInset.top > 24.0),
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIView *layout = layoutIn(page);
+    if (layout) applyHeader(layout);
 }
 %end
 
