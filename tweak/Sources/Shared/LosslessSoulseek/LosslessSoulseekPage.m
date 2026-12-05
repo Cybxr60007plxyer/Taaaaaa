@@ -17,13 +17,14 @@
 @property (nonatomic, assign) BOOL searchInProgress;
 @property (nonatomic, copy) NSString *searchError;
 @property (nonatomic, assign) NSUInteger searchGeneration;
+@property (nonatomic, strong) NSTimer *statusTimer;
 @end
 
 @implementation SGLosslessSoulseekPageController
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Lossless & Soulseek";
+    self.title = @"Lossless Audio";
     self.view.backgroundColor = [UIColor colorWithRed:0.03 green:0.03 blue:0.04 alpha:1.0];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
 
@@ -40,7 +41,7 @@
 
     [self sgr_setupHeroCard];
 
-    self.segmentedControl = [[UISegmentedControl alloc] initWithItems:@[@"Search", @"Rules", @"Transfers"]];
+    self.segmentedControl = [[UISegmentedControl alloc] initWithItems:@[@"Find", @"Settings", @"Activity"]];
     self.segmentedControl.selectedSegmentIndex = self.activeTab;
     self.segmentedControl.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
     self.segmentedControl.selectedSegmentTintColor = [UIColor colorWithRed:0.12 green:0.78 blue:0.38 alpha:0.28];
