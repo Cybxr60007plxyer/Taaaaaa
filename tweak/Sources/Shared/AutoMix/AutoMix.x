@@ -194,8 +194,6 @@ static id sgFilterPayload(id obj) {
         lastTrackedSnapshot = [sgLastTrackedURI copy];
     });
 
-    if (!recentSnapshot.count && !lastTrackedSnapshot.length) return obj;
-
     if ([obj isKindOfClass:NSArray.class]) {
         NSArray *arr = (NSArray *)obj;
         NSMutableArray *filtered = [NSMutableArray arrayWithCapacity:arr.count];
