@@ -42,6 +42,7 @@ static BOOL setText(UILabel *label, NSString *text) {
     __weak UIView *_creatorLink;
     NSUInteger _playerRefreshGeneration;
     BOOL _pendingLayoutAfterScroll;
+    BOOL _actionsHidden;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -176,6 +177,16 @@ static BOOL setText(UILabel *label, NSString *text) {
     if (image.width <= 0 || image.height <= 0) return CGSizeZero;
     CGFloat scale = MIN(text * kLogoWidthShare / image.width, kLogoMaxHeight / image.height);
     return CGSizeMake(round(image.width * scale), round(image.height * scale));
+}
+
+- (void)setActionsHidden:(BOOL)hidden {
+    if (_actionsHidden == hidden) return;
+    _actionsHidden = hidden;
+    if (_albumControls) _albumControls.hidden = hidden;
+    _shuffle.hidden = hidden || !_shuffle.source;
+    _play.hidden = hidden || !_play.source;
+    _trailing.hidden = hidden || !_trailing.source;
+    if (_albumDownload) _albumDownload.hidden = hidden || !_albumDownload.source;
 }
 
 - (void)showCreatorLink:(UIView *)control {
