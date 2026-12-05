@@ -68,6 +68,7 @@ UIViewController *SGHomeSettingsPage(void) {
         ]),
         SGSection(@"Home", @[
             gradient,
+            SGSwitchRow(@"Show filter pills", @"Show All, Music and other filters in the redesigned Home header", SGKeyHomeShowFilters),
             SGFlagRow(@"Pull to refresh", @"ios-home-evopage-impl.pull_to_refresh_enabled"),
         ]),
         SGSection(@"Hide on Home", @[
