@@ -100,7 +100,8 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     }];
     _motionObserver = [NSNotificationCenter.defaultCenter addObserverForName:SGPlaylistMotionDidChangeNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-            [weakSelf->_motionFollower restart];
+            SGRPlaylistHero *hero = weakSelf;
+            if (hero) [hero->_motionFollower restart];
         }];
 
     // Above the picture's own layer whatever else is added to the view later.
@@ -136,6 +137,15 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     _cover = source;
     __weak SGRPlaylistHero *weakSelf = self;
     SGRObserveImage(source, ^(UIImageView *view) { [weakSelf takeCover:view late:YES]; });
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.window) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self->_motionFollower restart]; });
+    } else {
+        [self setMotionFile:nil];
+    }
 }
 
 - (void)setMotionFile:(NSURL *)file {
