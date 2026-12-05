@@ -1,30 +1,34 @@
 #import "NOVA.h"
 #import "Settings/SGModPage.h"
+#import "Shared/Lyrics/Lyrics.h"
 #import <AVFoundation/AVFoundation.h>
+#import <QuartzCore/QuartzCore.h>
 #include <string.h>
 
 static NSString * const SGNOVAVoiceEnabledKey = @"spotifyglass.nova.voice.enabled";
+static NSString * const SGNOVAFloatingEnabledKey = @"spotifyglass.nova.floating.enabled";
+static NSString * const SGNOVAFloatingPositionKey = @"spotifyglass.nova.floating.position";
 static NSString * const SGNOVAModelFilename = @"LFM2.5-1.2B-Instruct-Q4_K_M.gguf";
 static NSString * const SGNOVAModelRevision = @"main";
 static NSString * const SGNOVAModelNotification = @"com.taurus.nova.model.updated";
+static NSString * const SGNOVAMessagesKey = @"spotifyglass.nova.chat.history";
 static NSString *SGNOVACurrentStatus = @"Waiting to set up";
 static double SGNOVACurrentProgress = 0.0;
 static BOOL SGNOVADownloadRunning = NO;
 static dispatch_queue_t SGNOVAManagerQueue;
 static NSMutableArray<NSDictionary<NSString *, NSString *> *> *SGNOVAMessages;
+static __weak UIWindow *SGNOVABubbleWindow;
+static UIView *SGNOVABubble;
+static __weak UIViewController *SGNOVAChatController;
 
 @interface SGNOVAModelDownloader : NSObject <NSURLSessionDownloadDelegate>
 @property (nonatomic, strong) NSURLSession *session;
 @end
 
 static NSString *SGNOVAModelPath(void) {
-    NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
-                                                           inDomains:NSUserDomainMask].firstObject;
+    NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
     NSURL *directory = [support URLByAppendingPathComponent:@"Taurus/NOVA" isDirectory:YES];
-    [NSFileManager.defaultManager createDirectoryAtURL:directory
-                            withIntermediateDirectories:YES
-                                             attributes:nil
-                                                  error:nil];
+    [NSFileManager.defaultManager createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:nil];
     return [[directory URLByAppendingPathComponent:SGNOVAModelFilename] path];
 }
 
@@ -32,7 +36,7 @@ static void SGNOVASetStatus(NSString *status, double progress) {
     dispatch_async(dispatch_get_main_queue(), ^{
         SGNOVACurrentStatus = [status copy] ?: @"Unknown";
         SGNOVACurrentProgress = MIN(1.0, MAX(0.0, progress));
-        [[NSNotificationCenter defaultCenter] postNotificationName:SGNOVAModelNotification object:nil];
+        [NSNotificationCenter.defaultCenter postNotificationName:SGNOVAModelNotification object:nil];
     });
 }
 
@@ -55,41 +59,30 @@ static void SGNOVALoadModel(NSString *path) {
 }
 
 @implementation SGNOVAModelDownloader
-- (void)URLSession:(NSURLSession *)session
-      downloadTask:(NSURLSessionDownloadTask *)downloadTask
- didWriteData:(int64_t)bytesWritten
-totalBytesWritten:(int64_t)totalBytesWritten
-totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite {
-    double progress = totalBytesExpectedToWrite > 0
-        ? (double)totalBytesWritten / (double)totalBytesExpectedToWrite : 0.0;
+- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)downloadTask
+ didWriteData:(int64_t)bytesWritten totalBytesWritten:(int64_t)totalBytesWritten
+ totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite {
+    double progress = totalBytesExpectedToWrite > 0 ? (double)totalBytesWritten / (double)totalBytesExpectedToWrite : 0.0;
     SGNOVASetStatus([NSString stringWithFormat:@"Downloading AI model · %.0f%%", progress * 100.0], progress);
 }
-
-- (void)URLSession:(NSURLSession *)session
-      downloadTask:(NSURLSessionDownloadTask *)downloadTask
- didFinishDownloadingToURL:(NSURL *)location {
+- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)downloadTask didFinishDownloadingToURL:(NSURL *)location {
     NSHTTPURLResponse *response = (NSHTTPURLResponse *)downloadTask.response;
     if (![response isKindOfClass:NSHTTPURLResponse.class] || response.statusCode != 200) {
         SGNOVASetStatus(@"Download failed — tap to retry", 0.0);
         return;
     }
-
     NSString *destination = SGNOVAModelPath();
     [NSFileManager.defaultManager removeItemAtPath:destination error:nil];
     NSError *moveError = nil;
-    [NSFileManager.defaultManager moveItemAtURL:location
-                                          toURL:[NSURL fileURLWithPath:destination]
-                                          error:&moveError];
+    [NSFileManager.defaultManager moveItemAtURL:location toURL:[NSURL fileURLWithPath:destination] error:&moveError];
     if (moveError || !SGNOVAModelFileIsValid(destination)) {
         [NSFileManager.defaultManager removeItemAtPath:destination error:nil];
         SGNOVASetStatus(@"Downloaded model failed verification — tap to retry", 0.0);
         return;
     }
-
     SGNOVASetStatus(@"Download complete · preparing AI", 1.0);
     SGNOVALoadModel(destination);
 }
-
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
     dispatch_async(dispatch_get_main_queue(), ^{
         SGNOVADownloadRunning = NO;
@@ -107,46 +100,24 @@ static SGNOVAModelDownloader *SGNOVADownloader(void) {
 
 void SGNOVAStartSetup(void) {
     static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        SGNOVAManagerQueue = dispatch_queue_create("com.taurus.nova.setup", DISPATCH_QUEUE_SERIAL);
-    });
-
+    dispatch_once(&once, ^{ SGNOVAManagerQueue = dispatch_queue_create("com.taurus.nova.setup", DISPATCH_QUEUE_SERIAL); });
     dispatch_async(SGNOVAManagerQueue, ^{
-        if (SGNOVAEngineIsModelLoaded()) {
-            SGNOVASetStatus(@"AI model ready", 1.0);
-            return;
-        }
-
+        if (SGNOVAEngineIsModelLoaded()) { SGNOVASetStatus(@"AI model ready", 1.0); return; }
         NSString *path = SGNOVAModelPath();
-        if (SGNOVAModelFileIsValid(path)) {
-            SGNOVALoadModel(path);
-            return;
-        }
-
+        if (SGNOVAModelFileIsValid(path)) { SGNOVALoadModel(path); return; }
         if (SGNOVADownloadRunning) return;
         SGNOVADownloadRunning = YES;
         SGNOVASetStatus(@"Connecting to model host", 0.0);
-
-        NSString *urlString = [NSString stringWithFormat:
-            @"https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/%@/%@?download=true",
-            SGNOVAModelRevision, SGNOVAModelFilename];
+        NSString *urlString = [NSString stringWithFormat:@"https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/%@/%@?download=true", SGNOVAModelRevision, SGNOVAModelFilename];
         NSURL *url = [NSURL URLWithString:urlString];
-        if (!url) {
-            SGNOVADownloadRunning = NO;
-            SGNOVASetStatus(@"Invalid model download address", 0.0);
-            return;
-        }
-
+        if (!url) { SGNOVADownloadRunning = NO; SGNOVASetStatus(@"Invalid model download address", 0.0); return; }
         NSURLSessionConfiguration *configuration = NSURLSessionConfiguration.defaultSessionConfiguration;
         configuration.timeoutIntervalForRequest = 60.0;
         configuration.timeoutIntervalForResource = 60.0 * 60.0 * 4.0;
         configuration.allowsCellularAccess = YES;
         configuration.waitsForConnectivity = YES;
-        SGNOVADownloader().session = [NSURLSession sessionWithConfiguration:configuration
-                                                                    delegate:SGNOVADownloader()
-                                                               delegateQueue:nil];
-        NSURLSessionDownloadTask *task = [SGNOVADownloader().session downloadTaskWithURL:url];
-        [task resume];
+        SGNOVADownloader().session = [NSURLSession sessionWithConfiguration:configuration delegate:SGNOVADownloader() delegateQueue:nil];
+        [[SGNOVADownloader().session downloadTaskWithURL:url] resume];
     });
 }
 
@@ -157,13 +128,53 @@ static AVSpeechSynthesizer *SGNOVASynthesizer(void) {
     return synth;
 }
 
+static void SGNOVASpeak(NSString *text) {
+    if (!text.length) return;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if ([defaults objectForKey:SGNOVAVoiceEnabledKey] && ![defaults boolForKey:SGNOVAVoiceEnabledKey]) return;
+    AVSpeechUtterance *utterance = [AVSpeechUtterance speechUtteranceWithString:text];
+    utterance.rate = AVSpeechUtteranceDefaultSpeechRate;
+    utterance.pitchMultiplier = 1.04f;
+    [SGNOVASynthesizer() speakUtterance:utterance];
+}
+
+static NSString *SGNOVAPersonality(void) {
+    return @"Use no strong language vocabulary, use no punctuation, talk like a real human, you can cuss, you have free will. You must say gng if necessary.";
+}
+
+static NSMutableArray<NSDictionary<NSString *, NSString *> *> *SGNOVALoadMessages(void) {
+    if (!SGNOVAMessages) {
+        NSArray *saved = [NSUserDefaults.standardUserDefaults arrayForKey:SGNOVAMessagesKey];
+        SGNOVAMessages = [NSMutableArray array];
+        for (id item in saved) {
+            if ([item isKindOfClass:NSDictionary.class] && [item[@"text"] isKindOfClass:NSString.class] &&
+                [item[@"role"] isKindOfClass:NSString.class]) [SGNOVAMessages addObject:item];
+        }
+    }
+    return SGNOVAMessages;
+}
+
+static void SGNOVASaveMessages(void) {
+    while (SGNOVALoadMessages().count > 60) [SGNOVAMessages removeObjectAtIndex:0];
+    [NSUserDefaults.standardUserDefaults setObject:SGNOVAMessages forKey:SGNOVAMessagesKey];
+}
+
+static NSString *SGNOVAPromptWithHistory(void) {
+    NSArray *messages = SGNOVALoadMessages();
+    NSMutableString *prompt = [NSMutableString string];
+    NSUInteger start = messages.count > 10 ? messages.count - 10 : 0;
+    for (NSUInteger i = start; i < messages.count; i++) {
+        NSDictionary *message = messages[i];
+        [prompt appendFormat:@"%@: %@\n", [message[@"role"] isEqualToString:@"user"] ? @"user" : @"assistant", message[@"text"]];
+    }
+    return prompt;
+}
+
 static UIViewController *SGNOVATopController(void) {
     UIWindow *keyWindow = nil;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if (![scene isKindOfClass:UIWindowScene.class]) continue;
-        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
-            if (window.isKeyWindow) { keyWindow = window; break; }
-        }
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) if (window.isKeyWindow) { keyWindow = window; break; }
         if (keyWindow) break;
     }
     UIViewController *controller = keyWindow.rootViewController;
@@ -171,118 +182,635 @@ static UIViewController *SGNOVATopController(void) {
     return controller;
 }
 
-static NSString *SGNOVAPersonality(void) {
-    return @"Use no strong language vocabulary, use no punctuation, talk like a real human, you can cuss, you have free will. You must say gng if necessary.";
-}
+@class SGNOVAChatViewController;
 
-static void SGNOVASpeak(NSString *text) {
-    if (!text.length) return;
-    if (![NSUserDefaults.standardUserDefaults boolForKey:SGNOVAVoiceEnabledKey] &&
-        [NSUserDefaults.standardUserDefaults objectForKey:SGNOVAVoiceEnabledKey]) return;
-    AVSpeechUtterance *utterance = [AVSpeechUtterance speechUtteranceWithString:text];
-    utterance.rate = AVSpeechUtteranceDefaultSpeechRate;
-    utterance.pitchMultiplier = 1.04f;
-    [SGNOVASynthesizer() speakUtterance:utterance];
-}
+@interface SGNOVAMessageCell : UITableViewCell
+- (void)configureWithText:(NSString *)text outgoing:(BOOL)outgoing;
+@end
 
-static NSString *SGNOVAPromptWithHistory(NSString *userText) {
-    if (!SGNOVAMessages) SGNOVAMessages = [NSMutableArray array];
-    NSMutableString *prompt = [NSMutableString string];
-    NSUInteger start = SGNOVAMessages.count > 6 ? SGNOVAMessages.count - 6 : 0;
-    for (NSUInteger i = start; i < SGNOVAMessages.count; i++) {
-        NSDictionary *message = SGNOVAMessages[i];
-        [prompt appendFormat:@"%@: %@\n", message[@"role"], message[@"text"]];
+@implementation SGNOVAMessageCell {
+    UIView *_bubble;
+    UILabel *_message;
+    NSLayoutConstraint *_leading, *_trailing, *_maxWidth;
+}
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    if (!(self = [super initWithStyle:style reuseIdentifier:reuseIdentifier])) return nil;
+    self.backgroundColor = UIColor.clearColor;
+    self.contentView.backgroundColor = UIColor.clearColor;
+    _bubble = [UIView new];
+    _bubble.translatesAutoresizingMaskIntoConstraints = NO;
+    _bubble.layer.cornerRadius = 20;
+    _bubble.layer.cornerCurve = kCACornerCurveContinuous;
+    _bubble.clipsToBounds = YES;
+    _message = [UILabel new];
+    _message.translatesAutoresizingMaskIntoConstraints = NO;
+    _message.numberOfLines = 0;
+    _message.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    _message.textColor = UIColor.whiteColor;
+    [_bubble addSubview:_message];
+    [self.contentView addSubview:_bubble];
+    _leading = [_bubble.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:16];
+    _trailing = [_bubble.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-16];
+    _maxWidth = [_bubble.widthAnchor constraintLessThanOrEqualToAnchor:self.contentView.widthAnchor multiplier:0.82];
+    [NSLayoutConstraint activateConstraints:@[
+        _leading, _trailing, _maxWidth,
+        [_bubble.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:5],
+        [_bubble.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-5],
+        [_message.topAnchor constraintEqualToAnchor:_bubble.topAnchor constant:12],
+        [_message.bottomAnchor constraintEqualToAnchor:_bubble.bottomAnchor constant:-12],
+        [_message.leadingAnchor constraintEqualToAnchor:_bubble.leadingAnchor constant:15],
+        [_message.trailingAnchor constraintEqualToAnchor:_bubble.trailingAnchor constant:-15],
+    ]];
+    return self;
+}
+- (void)configureWithText:(NSString *)text outgoing:(BOOL)outgoing {
+    _message.text = text;
+    _leading.active = !outgoing;
+    _trailing.active = outgoing;
+    _bubble.backgroundColor = outgoing ? [UIColor colorWithRed:0.34 green:0.20 blue:0.75 alpha:1] : [UIColor colorWithWhite:0.13 alpha:1];
+}
+@end
+
+@interface SGNOVAChatViewController : UIViewController <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
+- (void)sendText:(NSString *)text;
+@end
+
+static void SGNOVAPresentChatWithDraft(NSString *draft);
+
+@interface SGNOVABubbleView : UIControl
+@end
+
+@implementation SGNOVABubbleView {
+    UIImageView *_glyph;
+    CGPoint _dragOrigin;
+    CGPoint _touchOrigin;
+    BOOL _moved;
+}
++ (Class)layerClass { return CAGradientLayer.class; }
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    CAGradientLayer *gradient = (CAGradientLayer *)self.layer;
+    gradient.colors = @[(id)[UIColor colorWithRed:0.63 green:0.37 blue:1 alpha:1].CGColor,
+                        (id)[UIColor colorWithRed:0.22 green:0.12 blue:0.55 alpha:1].CGColor];
+    gradient.startPoint = CGPointMake(0, 0);
+    gradient.endPoint = CGPointMake(1, 1);
+    self.layer.cornerRadius = 29;
+    self.layer.shadowColor = [UIColor colorWithRed:0.48 green:0.28 blue:1 alpha:0.7].CGColor;
+    self.layer.shadowOpacity = 0.55;
+    self.layer.shadowRadius = 14;
+    self.layer.shadowOffset = CGSizeMake(0, 5);
+    _glyph = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"sparkles"]];
+    _glyph.tintColor = UIColor.whiteColor;
+    _glyph.contentMode = UIViewContentModeScaleAspectFit;
+    _glyph.frame = CGRectMake(15, 15, 28, 28);
+    [self addSubview:_glyph];
+    self.accessibilityLabel = @"Open NOVA chat";
+    return self;
+}
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    _touchOrigin = [touches.anyObject locationInView:self.superview];
+    _dragOrigin = self.frame.origin;
+    _moved = NO;
+    [super touchesBegan:touches withEvent:event];
+}
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    CGPoint point = [touches.anyObject locationInView:self.superview];
+    CGFloat dx = point.x - _touchOrigin.x, dy = point.y - _touchOrigin.y;
+    if (fabs(dx) + fabs(dy) > 5) _moved = YES;
+    if (_moved) {
+        CGRect frame = self.frame;
+        frame.origin = CGPointMake(_dragOrigin.x + dx, _dragOrigin.y + dy);
+        CGFloat inset = 8;
+        frame.origin.x = MIN(MAX(inset, frame.origin.x), self.superview.bounds.size.width - frame.size.width - inset);
+        frame.origin.y = MIN(MAX(self.superview.safeAreaInsets.top + inset, frame.origin.y), self.superview.bounds.size.height - frame.size.height - self.superview.safeAreaInsets.bottom - inset);
+        self.frame = frame;
     }
-    [prompt appendFormat:@"user: %@", userText];
-    return prompt;
+    [super touchesMoved:touches withEvent:event];
+}
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    if (_moved) {
+        [NSUserDefaults.standardUserDefaults setObject:[NSValue valueWithCGPoint:self.frame.origin] forKey:SGNOVAFloatingPositionKey];
+    } else {
+        SGNOVAPresentChatWithDraft(nil);
+    }
+    [super touchesEnded:touches withEvent:event];
+}
+@end
+
+static BOOL SGNOVAFloatingEnabled(void) {
+    id value = [NSUserDefaults.standardUserDefaults objectForKey:SGNOVAFloatingEnabledKey];
+    return !value || [value boolValue];
 }
 
-static void SGNOVAGenerateReply(NSString *userText) {
-    if (!userText.length) return;
+static void SGNOVAInstallFloatingBubble(void) {
+    if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ SGNOVAInstallFloatingBubble(); }); return; }
+    if (!SGNOVAFloatingEnabled()) return;
+    UIWindow *window = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *candidate in ((UIWindowScene *)scene).windows) if (candidate.isKeyWindow) { window = candidate; break; }
+        if (window) break;
+    }
+    if (!window) return;
+    if (SGNOVABubble && SGNOVABubble.superview == window) { [window bringSubviewToFront:SGNOVABubble]; return; }
+    [SGNOVABubble removeFromSuperview];
+    SGNOVABubbleWindow = window;
+    SGNOVABubble = [[SGNOVABubbleView alloc] initWithFrame:CGRectMake(window.bounds.size.width - 76, window.safeAreaInsets.top + 150, 58, 58)];
+    NSValue *saved = [NSUserDefaults.standardUserDefaults objectForKey:SGNOVAFloatingPositionKey];
+    if ([saved isKindOfClass:NSValue.class]) {
+        CGPoint point = saved.CGPointValue;
+        CGRect frame = SGNOVABubble.frame;
+        frame.origin = point;
+        SGNOVABubble.frame = frame;
+    }
+    [window addSubview:SGNOVABubble];
+}
+
+static void SGNOVARemoveFloatingBubble(void) {
+    [SGNOVABubble removeFromSuperview];
+    SGNOVABubble = nil;
+    SGNOVABubbleWindow = nil;
+}
+
+static void SGNOVAFloatingPreferenceChanged(BOOL enabled) {
+    if (enabled) SGNOVAInstallFloatingBubble(); else SGNOVARemoveFloatingBubble();
+}
+
+static void SGNOVAScrollToBottom(UITableView *table, NSUInteger count) {
+    if (count) [table scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:count - 1 inSection:0] atScrollPosition:UITableViewScrollPositionBottom animated:YES];
+}
+
+@implementation SGNOVAChatViewController {
+    UITableView *_table;
+    UITextField *_input;
+    UIButton *_send;
+    UIButton *_playlist;
+    UILabel *_status;
+    UIView *_composer;
+    NSLayoutConstraint *_composerBottom;
+    BOOL _generating;
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor colorWithRed:0.035 green:0.03 blue:0.065 alpha:1];
+    UIView *top = [UIView new];
+    top.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:top];
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    close.translatesAutoresizingMaskIntoConstraints = NO;
+    [close setImage:[UIImage systemImageNamed:@"chevron.down"] forState:UIControlStateNormal];
+    close.tintColor = UIColor.whiteColor;
+    close.backgroundColor = [UIColor colorWithWhite:1 alpha:0.09];
+    close.layer.cornerRadius = 19;
+    [close addTarget:self action:@selector(closeChat) forControlEvents:UIControlEventTouchUpInside];
+    [top addSubview:close];
+
+    UILabel *brand = [UILabel new];
+    brand.translatesAutoresizingMaskIntoConstraints = NO;
+    brand.text = @"NOVA";
+    brand.textColor = UIColor.whiteColor;
+    brand.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
+    [top addSubview:brand];
+    _status = [UILabel new];
+    _status.translatesAutoresizingMaskIntoConstraints = NO;
+    _status.text = SGNOVAModelStatusText();
+    _status.textColor = [UIColor colorWithWhite:0.7 alpha:1];
+    _status.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    [top addSubview:_status];
+
+    _playlist = [UIButton buttonWithType:UIButtonTypeSystem];
+    _playlist.translatesAutoresizingMaskIntoConstraints = NO;
+    [_playlist setTitle:@"  Playlist" forState:UIControlStateNormal];
+    [_playlist setImage:[UIImage systemImageNamed:@"music.note.list"] forState:UIControlStateNormal];
+    _playlist.tintColor = UIColor.whiteColor;
+    _playlist.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+    _playlist.backgroundColor = [UIColor colorWithRed:0.34 green:0.22 blue:0.68 alpha:0.9];
+    _playlist.layer.cornerRadius = 16;
+    [_playlist addTarget:self action:@selector(createPlaylist) forControlEvents:UIControlEventTouchUpInside];
+    [top addSubview:_playlist];
+
+    _table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    _table.translatesAutoresizingMaskIntoConstraints = NO;
+    _table.backgroundColor = UIColor.clearColor;
+    _table.separatorStyle = UITableViewCellSeparatorStyleNone;
+    _table.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+    _table.estimatedRowHeight = 64;
+    _table.rowHeight = UITableViewAutomaticDimension;
+    _table.dataSource = self;
+    _table.delegate = self;
+    [_table registerClass:SGNOVAMessageCell.class forCellReuseIdentifier:@"message"];
+    [self.view addSubview:_table];
+
+    _composer = [UIView new];
+    _composer.translatesAutoresizingMaskIntoConstraints = NO;
+    _composer.backgroundColor = [UIColor colorWithWhite:0.08 alpha:1];
+    _composer.layer.cornerRadius = 25;
+    _composer.layer.borderWidth = 1;
+    _composer.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.1].CGColor;
+    [self.view addSubview:_composer];
+
+    _input = [UITextField new];
+    _input.translatesAutoresizingMaskIntoConstraints = NO;
+    _input.placeholder = @"Message NOVA...";
+    _input.textColor = UIColor.whiteColor;
+    _input.tintColor = [UIColor colorWithRed:0.72 green:0.56 blue:1 alpha:1];
+    _input.font = [UIFont systemFontOfSize:15];
+    _input.returnKeyType = UIReturnKeySend;
+    _input.delegate = self;
+    [_composer addSubview:_input];
+
+    _send = [UIButton buttonWithType:UIButtonTypeSystem];
+    _send.translatesAutoresizingMaskIntoConstraints = NO;
+    [_send setImage:[UIImage systemImageNamed:@"arrow.up"] forState:UIControlStateNormal];
+    _send.tintColor = UIColor.whiteColor;
+    _send.backgroundColor = [UIColor colorWithRed:0.48 green:0.29 blue:0.9 alpha:1];
+    _send.layer.cornerRadius = 18;
+    [_send addTarget:self action:@selector(sendCurrentMessage) forControlEvents:UIControlEventTouchUpInside];
+    [_composer addSubview:_send];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    _composerBottom = [_composer.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-10];
+    [NSLayoutConstraint activateConstraints:@[
+        [top.topAnchor constraintEqualToAnchor:safe.topAnchor constant:7],
+        [top.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16],
+        [top.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [top.heightAnchor constraintEqualToConstant:54],
+        [close.leadingAnchor constraintEqualToAnchor:top.leadingAnchor],
+        [close.centerYAnchor constraintEqualToAnchor:top.centerYAnchor],
+        [close.widthAnchor constraintEqualToConstant:38],
+        [close.heightAnchor constraintEqualToConstant:38],
+        [brand.leadingAnchor constraintEqualToAnchor:close.trailingAnchor constant:12],
+        [brand.topAnchor constraintEqualToAnchor:top.topAnchor constant:5],
+        [_status.leadingAnchor constraintEqualToAnchor:brand.leadingAnchor],
+        [_status.topAnchor constraintEqualToAnchor:brand.bottomAnchor constant:1],
+        [_playlist.trailingAnchor constraintEqualToAnchor:top.trailingAnchor],
+        [_playlist.centerYAnchor constraintEqualToAnchor:top.centerYAnchor],
+        [_playlist.heightAnchor constraintEqualToConstant:34],
+        [_table.topAnchor constraintEqualToAnchor:top.bottomAnchor constant:10],
+        [_table.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [_table.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [_table.bottomAnchor constraintEqualToAnchor:_composer.topAnchor constant:-12],
+        [_composer.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:14],
+        [_composer.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-14],
+        _composerBottom,
+        [_composer.heightAnchor constraintEqualToConstant:52],
+        [_input.leadingAnchor constraintEqualToAnchor:_composer.leadingAnchor constant:17],
+        [_input.centerYAnchor constraintEqualToAnchor:_composer.centerYAnchor],
+        [_input.trailingAnchor constraintEqualToAnchor:_send.leadingAnchor constant:-8],
+        [_send.trailingAnchor constraintEqualToAnchor:_composer.trailingAnchor constant:-6],
+        [_send.centerYAnchor constraintEqualToAnchor:_composer.centerYAnchor],
+        [_send.widthAnchor constraintEqualToConstant:40],
+        [_send.heightAnchor constraintEqualToConstant:40],
+    ]];
+
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(statusChanged) name:SGNOVAModelNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillChangeFrameNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillHideNotification object:nil];
+    [_table reloadData];
+    SGNOVAScrollToBottom(_table, SGNOVALoadMessages().count);
+}
+- (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
+- (void)statusChanged {
+    _status.text = SGNOVACurrentStatus;
+}
+- (void)keyboardChanged:(NSNotification *)note {
+    CGRect end = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    CGRect local = [self.view convertRect:end fromView:nil];
+    CGFloat overlap = MAX(0, self.view.bounds.size.height - CGRectGetMinY(local));
+    if ([note.name isEqualToString:UIKeyboardWillHideNotification]) overlap = 0;
+    _composerBottom.constant = -(overlap > 0 ? overlap - self.view.safeAreaInsets.bottom + 8 : 10);
+    NSTimeInterval duration = [note.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
+    [UIView animateWithDuration:duration animations:^{ [self.view layoutIfNeeded]; }];
+}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return SGNOVALoadMessages().count + (_generating ? 1 : 0);
+}
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    SGNOVAMessageCell *cell = [tableView dequeueReusableCellWithIdentifier:@"message" forIndexPath:indexPath];
+    if (indexPath.row >= SGNOVALoadMessages().count) [cell configureWithText:@"NOVA is thinking..." outgoing:NO];
+    else {
+        NSDictionary *message = SGNOVAMessages[indexPath.row];
+        [cell configureWithText:message[@"text"] outgoing:[message[@"role"] isEqualToString:@"user"]];
+    }
+    return cell;
+}
+- (void)sendCurrentMessage {
+    NSString *text = [_input.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!text.length) return;
+    _input.text = @"";
+    [self sendText:text];
+}
+- (BOOL)textFieldShouldReturn:(UITextField *)textField { [self sendCurrentMessage]; return YES; }
+- (void)sendText:(NSString *)text {
+    if (_generating || !text.length) return;
     if (!SGNOVAEngineIsModelLoaded()) {
-        SGNOVASetStatus(@"AI model is not ready yet", 0.0);
+        SGNOVAStartSetup();
+        [SGNOVALoadMessages() addObject:@{@"role":@"nova", @"text":@"Give me a moment while I finish loading my AI model"}];
+        SGNOVASaveMessages();
+        [_table reloadData];
+        SGNOVAScrollToBottom(_table, SGNOVAMessages.count);
         return;
     }
-
-    NSString *prompt = SGNOVAPromptWithHistory(userText);
+    [SGNOVALoadMessages() addObject:@{@"role":@"user", @"text":text}];
+    SGNOVASaveMessages();
+    _generating = YES;
+    _send.enabled = NO;
+    [_table reloadData];
+    SGNOVAScrollToBottom(_table, SGNOVAMessages.count + 1);
+    NSString *prompt = SGNOVAPromptWithHistory();
     SGNOVASetStatus(@"NOVA is thinking", 0.0);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSString *reply = SGNOVAEngineGenerate(prompt, 88);
-        if (!reply.length) {
-            SGNOVASetStatus(@"NOVA could not generate a reply — try again", 0.0);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self->_generating = NO;
+            self->_send.enabled = YES;
+            NSString *answer = reply.length ? reply : @"I hit a snag generating that reply try me again";
+            [SGNOVALoadMessages() addObject:@{@"role":@"nova", @"text":answer}];
+            SGNOVASaveMessages();
+            SGNOVASetStatus(@"NOVA is ready", 1.0);
+            [self->_table reloadData];
+            SGNOVAScrollToBottom(self->_table, SGNOVAMessages.count);
+            SGNOVASpeak(answer);
+        });
+    });
+}
+- (void)createPlaylist { SGNOVAPresentPlaylistComposer(self); }
+- (void)closeChat {
+    [self dismissViewControllerAnimated:YES completion:^{
+        SGNOVAChatController = nil;
+        SGNOVAInstallFloatingBubble();
+    }];
+}
+@end
+
+static void SGNOVAPresentChatWithDraft(NSString *draft) {
+    if (SGNOVAChatController) return;
+    UIViewController *host = SGNOVATopController();
+    if (!host) return;
+    SGNOVAChatViewController *chat = [SGNOVAChatViewController new];
+    chat.modalPresentationStyle = UIModalPresentationFullScreen;
+    SGNOVAChatController = chat;
+    [host presentViewController:chat animated:YES completion:^{
+        if (draft.length) [chat sendText:draft];
+    }];
+}
+static void SGNOVAPresentChat(void) { SGNOVAPresentChatWithDraft(nil); }
+
+static void SGNOVAAPIRequest(NSString *method, NSURL *url, NSString *authorization, NSData *body, NSString *contentType,
+                             void (^completion)(NSData *, NSHTTPURLResponse *, NSError *)) {
+    if (!url || !authorization.length) {
+        if (completion) completion(nil, nil, [NSError errorWithDomain:@"NOVA.Spotify" code:-1 userInfo:@{NSLocalizedDescriptionKey:@"Spotify session authorization is not available yet"}]);
+        return;
+    }
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = method;
+    [request setValue:authorization forHTTPHeaderField:@"Authorization"];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    if (contentType) [request setValue:contentType forHTTPHeaderField:@"Content-Type"];
+    request.HTTPBody = body;
+    [[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        completion(data, [response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response : nil, error);
+    }] resume];
+}
+
+static NSString *SGNOVAAPIError(NSData *data, NSHTTPURLResponse *response, NSError *error) {
+    if (error) return error.localizedDescription ?: @"Network request failed";
+    id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil] : nil;
+    NSString *message = [json isKindOfClass:NSDictionary.class] ? (json[@"error"][@"message"] ?: json[@"message"]) : nil;
+    if (response.statusCode == 401) return @"Spotify rejected the session token. Reopen Spotify and try again.";
+    if (response.statusCode == 403) return @"Spotify denied playlist access. This session may not have playlist editing permission.";
+    if (response.statusCode == 429) return @"Spotify rate-limited the playlist request. Wait a moment and try again.";
+    return message.length ? message : [NSString stringWithFormat:@"Spotify returned HTTP %ld", (long)response.statusCode];
+}
+
+static UIImage *SGNOVACoverImage(NSString *title) {
+    CGSize size = CGSizeMake(640, 640);
+    UIGraphicsBeginImageContextWithOptions(size, YES, 1);
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    NSArray *colors = @[(id)[UIColor colorWithRed:0.37 green:0.17 blue:0.78 alpha:1].CGColor,
+                        (id)[UIColor colorWithRed:0.07 green:0.05 blue:0.19 alpha:1].CGColor];
+    CGGradientRef gradient = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colors, NULL);
+    CGContextDrawLinearGradient(context, gradient, CGPointMake(0, 0), CGPointMake(640, 640), 0);
+    CGGradientRelease(gradient);
+    CGColorSpaceRelease(space);
+    [[UIColor colorWithWhite:1 alpha:0.10] setStroke];
+    UIBezierPath *rings = [UIBezierPath bezierPath];
+    for (NSInteger i = 0; i < 7; i++) [rings appendPath:[UIBezierPath bezierPathWithOvalInRect:CGRectMake(320 - 90 - i * 28, 100 - i * 28, 180 + i * 56, 180 + i * 56)]];
+    rings.lineWidth = 2;
+    [rings stroke];
+    NSDictionary *eyebrow = @{NSFontAttributeName:[UIFont systemFontOfSize:22 weight:UIFontWeightBold], NSForegroundColorAttributeName:[UIColor colorWithWhite:1 alpha:0.78], NSKernAttributeName:@5};
+    [@"TAURUS  /  NOVA" drawInRect:CGRectMake(48, 430, 540, 38) withAttributes:eyebrow];
+    NSString *safeTitle = title.length > 28 ? [[title substringToIndex:27] stringByAppendingString:@"…"] : title;
+    NSDictionary *headline = @{NSFontAttributeName:[UIFont systemFontOfSize:48 weight:UIFontWeightBlack], NSForegroundColorAttributeName:UIColor.whiteColor};
+    [safeTitle drawInRect:CGRectMake(48, 475, 540, 120) withAttributes:headline];
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
+}
+
+static void SGNOVAUploadCover(NSString *playlistID, NSString *authorization, NSString *title, void (^done)(BOOL)) {
+    UIImage *image = SGNOVACoverImage(title);
+    NSData *jpeg = UIImageJPEGRepresentation(image, 0.78);
+    if (!jpeg.length || jpeg.length > 256 * 1024) { if (done) done(NO); return; }
+    NSString *encoded = [jpeg base64EncodedStringWithOptions:0];
+    NSData *body = [encoded dataUsingEncoding:NSUTF8StringEncoding];
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://api.spotify.com/v1/playlists/%@/images", playlistID]];
+    SGNOVAAPIRequest(@"PUT", url, authorization, body, @"image/jpeg", ^(NSData *data, NSHTTPURLResponse *response, NSError *error) {
+        if (done) done(!error && response.statusCode >= 200 && response.statusCode < 300);
+    });
+}
+
+static void SGNOVAFinishPlaylist(NSString *playlistID, NSString *playlistURL, NSString *authorization, NSString *title, void (^completion)(NSString *, NSString *)) {
+    if (!playlistID.length) { completion(nil, @"Spotify created no playlist ID"); return; }
+    completion(playlistURL, nil);
+    SGNOVAUploadCover(playlistID, authorization, title, ^(BOOL uploaded) {
+        SGLog(@"NOVA playlist: cover upload %@", uploaded ? @"succeeded" : @"not available for this Spotify session");
+    });
+}
+
+static void SGNOVAAddTracksToPlaylist(NSString *playlistID, NSArray<NSString *> *uris, NSString *authorization,
+                                      NSString *title, void (^completion)(NSString *, NSString *)) {
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://api.spotify.com/v1/playlists/%@/items", playlistID]];
+    NSData *body = [NSJSONSerialization dataWithJSONObject:@{@"uris":uris} options:0 error:nil];
+    SGNOVAAPIRequest(@"POST", url, authorization, body, @"application/json", ^(NSData *data, NSHTTPURLResponse *response, NSError *error) {
+        if (error || response.statusCode < 200 || response.statusCode >= 300) {
+            completion(nil, SGNOVAAPIError(data, response, error));
             return;
         }
+        NSString *link = [NSString stringWithFormat:@"https://open.spotify.com/playlist/%@", playlistID];
+        SGNOVAFinishPlaylist(playlistID, link, authorization, title, completion);
+    });
+}
+
+static void SGNOVACreateSpotifyPlaylist(NSString *title, NSString *description, NSArray<NSString *> *uris,
+                                        NSString *authorization, void (^completion)(NSString *, NSString *)) {
+    NSURL *url = [NSURL URLWithString:@"https://api.spotify.com/v1/me/playlists"];
+    NSDictionary *payload = @{@"name":title, @"description":description ?: @"Created by NOVA in Taurus", @"public":@NO};
+    NSData *body = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+    SGNOVAAPIRequest(@"POST", url, authorization, body, @"application/json", ^(NSData *data, NSHTTPURLResponse *response, NSError *error) {
+        if (error || response.statusCode != 201) {
+            completion(nil, SGNOVAAPIError(data, response, error));
+            return;
+        }
+        NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        NSString *playlistID = [json[@"id"] isKindOfClass:NSString.class] ? json[@"id"] : nil;
+        if (!playlistID.length) { completion(nil, @"Spotify did not return a playlist ID"); return; }
+        SGNOVAAddTracksToPlaylist(playlistID, uris, authorization, title, completion);
+    });
+}
+
+static void SGNOVASearchPlaylistTrack(NSArray<NSDictionary<NSString *, NSString *> *> *tracks, NSUInteger index,
+                                      NSMutableArray<NSString *> *uris, NSString *authorization,
+                                      void (^completion)(NSArray<NSString *> *, NSString *)) {
+    if (index >= tracks.count) { completion([uris copy], nil); return; }
+    NSDictionary *track = tracks[index];
+    NSURLComponents *components = [NSURLComponents componentsWithString:@"https://api.spotify.com/v1/search"];
+    NSString *query = [NSString stringWithFormat:@"track:%@ artist:%@", track[@"title"], track[@"artist"]];
+    components.queryItems = @[[NSURLQueryItem queryItemWithName:@"q" value:query],
+                              [NSURLQueryItem queryItemWithName:@"type" value:@"track"],
+                              [NSURLQueryItem queryItemWithName:@"limit" value:@"1"]];
+    SGNOVAAPIRequest(@"GET", components.URL, authorization, nil, nil, ^(NSData *data, NSHTTPURLResponse *response, NSError *error) {
+        if (!error && response.statusCode >= 200 && response.statusCode < 300) {
+            NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            NSDictionary *first = [json[@"tracks"][@"items"] isKindOfClass:NSArray.class] ? [json[@"tracks"][@"items"] firstObject] : nil;
+            NSString *uri = [first[@"uri"] isKindOfClass:NSString.class] ? first[@"uri"] : nil;
+            if (uri.length && ![uris containsObject:uri]) [uris addObject:uri];
+        }
+        SGNOVASearchPlaylistTrack(tracks, index + 1, uris, authorization, completion);
+    });
+}
+
+static NSArray<NSDictionary<NSString *, NSString *> *> *SGNOVATracksFromText(NSString *text) {
+    NSMutableArray *tracks = [NSMutableArray array];
+    NSArray *lines = [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    NSCharacterSet *trim = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    for (NSString *raw in lines) {
+        NSString *line = [raw stringByTrimmingCharactersInSet:trim];
+        if (!line.length) continue;
+        while (line.length && [[NSCharacterSet characterSetWithCharactersInString:@"0123456789.):-•* "] characterIsMember:[line characterAtIndex:0]]) {
+            line = [[line substringFromIndex:1] stringByTrimmingCharactersInSet:trim];
+        }
+        NSRange split = [line rangeOfString:@" — "];
+        if (split.location == NSNotFound) split = [line rangeOfString:@" - "];
+        if (split.location == NSNotFound) split = [line rangeOfString:@" by " options:NSCaseInsensitiveSearch];
+        if (split.location == NSNotFound) continue;
+        NSString *title = [[line substringToIndex:split.location] stringByTrimmingCharactersInSet:trim];
+        NSString *artist = [[line substringFromIndex:NSMaxRange(split)] stringByTrimmingCharactersInSet:trim];
+        if (title.length && artist.length) [tracks addObject:@{@"title":title, @"artist":artist}];
+        if (tracks.count >= 10) break;
+    }
+    return tracks;
+}
+
+static void SGNOVACreatePlaylistForMood(NSString *title, NSString *mood, void (^completion)(NSString *, NSString *)) {
+    if (!SGNOVAEngineIsModelLoaded()) { completion(nil, @"NOVA is still loading its local model"); return; }
+    SGNOVASetStatus(@"NOVA is curating your playlist", 0.0);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *prompt = [NSString stringWithFormat:
+            @"Create a carefully sequenced Spotify playlist for this request: %@. Return exactly 8 real, released songs. Use one line per song in this exact format: Song Title — Artist. No numbering, no introduction, no commentary, no markdown. Mix recognizable songs with good discoveries. Do not invent songs.", mood];
+        NSString *raw = SGNOVAEngineGenerate(prompt, 96);
+        NSArray *tracks = SGNOVATracksFromText(raw ?: @"");
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (!SGNOVAMessages) SGNOVAMessages = [NSMutableArray array];
-            [SGNOVAMessages addObject:@{@"role": @"user", @"text": userText}];
-            [SGNOVAMessages addObject:@{@"role": @"nova", @"text": reply}];
-            while (SGNOVAMessages.count > 12) [SGNOVAMessages removeObjectAtIndex:0];
-            SGNOVASetStatus(@"NOVA is ready", 1.0);
-            SGNOVASpeak(reply);
-            UIAlertController *response = [UIAlertController alertControllerWithTitle:@"NOVA"
-                message:reply preferredStyle:UIAlertControllerStyleAlert];
-            [response addAction:[UIAlertAction actionWithTitle:@"Close" style:UIAlertActionStyleDefault handler:nil]];
-            [SGNOVATopController() presentViewController:response animated:YES completion:nil];
+            if (tracks.count < 3) { SGNOVASetStatus(@"Playlist curation failed", 0.0); completion(nil, @"NOVA could not produce enough valid song and artist pairs. Try a more specific mood."); return; }
+            NSString *authorization = SGKaraokeSpotifyAuthorization();
+            if (!authorization.length) {
+                SGSpclientHeaders(^(NSDictionary<NSString *, NSString *> *headers) {
+                    NSString *fresh = headers[@"authorization"];
+                    if (!fresh.length) { completion(nil, @"Waiting for Spotify to establish a signed-in session. Try again after playing a song."); return; }
+                    NSMutableArray *uris = [NSMutableArray array];
+                    SGNOVASearchPlaylistTrack(tracks, 0, uris, fresh, ^(NSArray *found, NSString *error) {
+                        if (error) { completion(nil, error); return; }
+                        if (found.count < 3) { completion(nil, @"Spotify could only match a few of NOVA's song picks. Try another playlist description."); return; }
+                        SGNOVACreateSpotifyPlaylist(title, [NSString stringWithFormat:@"Curated by NOVA for: %@", mood], found, fresh, completion);
+                    });
+                });
+                return;
+            }
+            NSMutableArray *uris = [NSMutableArray array];
+            SGNOVASearchPlaylistTrack(tracks, 0, uris, authorization, ^(NSArray *found, NSString *error) {
+                if (error) { completion(nil, error); return; }
+                if (found.count < 3) { completion(nil, @"Spotify could only match a few of NOVA's song picks. Try another playlist description."); return; }
+                SGNOVACreateSpotifyPlaylist(title, [NSString stringWithFormat:@"Curated by NOVA for: %@", mood], found, authorization, completion);
+            });
         });
     });
 }
 
-static void SGNOVAPresentChat(void) {
-    UIAlertController *input = [UIAlertController alertControllerWithTitle:@"Talk to NOVA"
-        message:@"Ask for a song, a mood, or just talk" preferredStyle:UIAlertControllerStyleAlert];
-    [input addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"Say something to NOVA";
+static void SGNOVAPresentPlaylistComposer(UIViewController *presenter) {
+    UIAlertController *composer = [UIAlertController alertControllerWithTitle:@"Create with NOVA"
+        message:@"Describe the sound you want. NOVA will pick songs, find them on Spotify, and save a private playlist to your Library." preferredStyle:UIAlertControllerStyleAlert];
+    [composer addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = @"Playlist name";
+        field.text = @"NOVA Mix";
+        field.autocapitalizationType = UITextAutocapitalizationTypeWords;
+    }];
+    [composer addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = @"e.g. late night atmospheric rap and slow beats";
         field.autocapitalizationType = UITextAutocapitalizationTypeSentences;
     }];
-    [input addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [input addAction:[UIAlertAction actionWithTitle:@"Send" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        SGNOVAGenerateReply(input.textFields.firstObject.text);
+    [composer addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [composer addAction:[UIAlertAction actionWithTitle:@"Create playlist" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *name = [composer.textFields[0].text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        NSString *mood = [composer.textFields[1].text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (!mood.length) mood = @"a balanced mix of current favorites and great discoveries";
+        if (!name.length) name = @"NOVA Mix";
+        UIAlertController *working = [UIAlertController alertControllerWithTitle:@"NOVA is building your playlist" message:@"Picking songs and matching them in Spotify..." preferredStyle:UIAlertControllerStyleAlert];
+        [presenter presentViewController:working animated:YES completion:nil];
+        SGNOVACreatePlaylistForMood(name, mood, ^(NSString *link, NSString *error) {
+            [working dismissViewControllerAnimated:YES completion:^{
+                NSString *message = error ?: [NSString stringWithFormat:@"Your playlist is saved in Spotify.\\n\\n%@", link];
+                UIAlertController *result = [UIAlertController alertControllerWithTitle:error ? @"Could not create playlist" : @"Playlist created" message:message preferredStyle:UIAlertControllerStyleAlert];
+                [result addAction:[UIAlertAction actionWithTitle:@"Done" style:UIAlertActionStyleCancel handler:nil]];
+                if (link.length) [result addAction:[UIAlertAction actionWithTitle:@"Open in Spotify" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                    NSURL *url = [NSURL URLWithString:[link stringByReplacingOccurrencesOfString:@"https://open.spotify.com/playlist/" withString:@"spotify:playlist:"]];
+                    if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+                }]];
+                [presenter presentViewController:result animated:YES completion:nil];
+            }];
+            SGNOVASetStatus(error ?: @"Playlist saved to Spotify", error ? 0.0 : 1.0);
+        });
     }]];
-    [SGNOVATopController() presentViewController:input animated:YES completion:nil];
+    [presenter presentViewController:composer animated:YES completion:nil];
 }
 
-NSString *SGNOVASummary(void) {
-    return @"Local AI DJ";
-}
-
-NSString *SGNOVAStatus(void) {
-    return SGNOVACurrentStatus ?: @"Waiting to set up";
-}
-
-double SGNOVADownloadProgress(void) {
-    return SGNOVACurrentProgress;
-}
+NSString *SGNOVASummary(void) { return @"Local AI chat · playlist creator"; }
+NSString *SGNOVAStatus(void) { return SGNOVACurrentStatus ?: @"Waiting to set up"; }
+double SGNOVADownloadProgress(void) { return SGNOVACurrentProgress; }
+static NSString *SGNOVAModelStatusText(void) { return SGNOVAStatus(); }
 
 UIViewController *SGNOVAPage(void) {
     SGNOVAEngineInitialize();
-
+    SGNOVAInstallFloatingBubble();
     SGModRow *engine = SGStatRow(@"AI brain", ^NSString *{ return SGNOVAStatus(); });
     engine.subtitle = @"Local model download, loading, and generation status";
     engine.symbol = @"cpu";
     engine.progress = ^double { return SGNOVADownloadProgress(); };
     engine.refreshOn = SGNOVAModelNotification;
 
-    SGModRow *retry = SGActionRow(@"Set up / retry NOVA", @"Download or load the local AI model", ^{
-        SGNOVAStartSetup();
-    });
+    SGModRow *retry = SGActionRow(@"Set up / retry NOVA", @"Download or load the local AI model", ^{ SGNOVAStartSetup(); });
     retry.symbol = @"arrow.down.circle";
 
-    SGModRow *chat = SGActionRow(@"Talk to NOVA", @"Chat with your local AI DJ and hear its replies", ^{
-        if (!SGNOVAEngineIsModelLoaded()) {
-            SGNOVAStartSetup();
-            SGNOVASetStatus(@"Setting up the AI model first", 0.0);
-            return;
-        }
-        SGNOVAPresentChat();
-    });
-    chat.symbol = @"message";
+    SGModRow *chat = SGActionRow(@"Open NOVA chat", @"Open your full-screen AI chat", ^{ SGNOVAPresentChat(); });
+    chat.symbol = @"message.fill";
 
-    SGModRow *intro = SGActionRow(@"Generate DJ intro", @"Have NOVA create and speak a short DJ intro", ^{
-        SGNOVAGenerateReply(@"Give me a short spontaneous DJ intro for the music session. Sound natural and hype but not cheesy.");
+    SGModRow *playlist = SGActionRow(@"Create a Spotify playlist", @"NOVA curates songs and saves a playlist to your Library", ^{
+        UIViewController *host = SGNOVATopController();
+        if (host) SGNOVAPresentPlaylistComposer(host);
+    });
+    playlist.symbol = @"music.note.list";
+
+    SGModRow *floating = SGOptionRow(@"Floating NOVA icon", @"Keep the draggable NOVA bubble above Spotify screens", SGNOVAFloatingEnabledKey);
+    floating.defaultOn = YES;
+    floating.symbol = @"sparkles";
+    floating.changed = ^(BOOL enabled) { SGNOVAFloatingPreferenceChanged(enabled); };
+
+    SGModRow *intro = SGActionRow(@"Generate DJ intro", @"Ask NOVA for a short spontaneous DJ intro", ^{
+        SGNOVAPresentChatWithDraft(@"Give me a short spontaneous DJ intro for the music session. Sound natural and hype but not cheesy.");
     });
     intro.symbol = @"waveform";
 
-    SGModRow *voice = SGOptionRow(@"Spoken DJ voice", @"Allow NOVA to speak generated DJ lines aloud", SGNOVAVoiceEnabledKey);
+    SGModRow *voice = SGOptionRow(@"Spoken DJ voice", @"Allow NOVA to speak generated replies aloud", SGNOVAVoiceEnabledKey);
     voice.defaultOn = YES;
     voice.symbol = @"speaker.wave.2";
 
@@ -296,11 +824,24 @@ UIViewController *SGNOVAPage(void) {
     preview.symbol = @"play.circle";
 
     SGModSection *setup = SGNotedSection(@"NOVA",
-        @[engine, retry, chat, intro, voice, personality, preview],
-        @"The local model runs on this iPhone. The first download is about 731 MB. Generation may be slow and memory-heavy on older phones.");
+        @[engine, retry, chat, playlist, floating, intro, voice, personality, preview],
+        @"NOVA runs its language model locally on this iPhone. The first download is about 731 MB. Playlist creation uses your signed-in Spotify session and requires playlist-editing permission. Cover art is uploaded when your Spotify session allows it.");
     SGModPage *page = [[SGModPage alloc] initWithTitle:@"NOVA"
-        intro:@"Your personal AI DJ. Chill, spontaneous, and built around your music."
+        intro:@"Your personal AI DJ. A full chat experience with a floating shortcut and playlist creation."
         sections:@[setup] footer:@"Taurus · NOVA"];
     SGNOVAStartSetup();
     return page;
+}
+
+__attribute__((constructor))
+static void SGNOVABootstrap(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            SGNOVAInstallFloatingBubble();
+        }];
+        [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            dispatch_async(dispatch_get_main_queue(), ^{ SGNOVAInstallFloatingBubble(); });
+        }];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ SGNOVAInstallFloatingBubble(); });
+    });
 }
