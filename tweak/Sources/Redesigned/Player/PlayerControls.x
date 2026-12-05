@@ -387,7 +387,6 @@ static void appleMusicArrangeControls(UIView *host) {
     appleMusicToggleGlyph(host, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
     playGlyph(host);
     appleMusicArrangeControls(host);
-    scheduleAppleMusicToggleRefresh(host);
 }
 %end
 
