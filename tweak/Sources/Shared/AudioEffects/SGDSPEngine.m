@@ -265,15 +265,16 @@ static void crossfade(SGDSPEngine *engine, Slot slot, float *left, float *right)
     effect->fade = false;
 }
 
-// Constant-power-like left/right balance with mild floor so the opposite ear still feels spatial depth.
-static void panGainsForValue(float pan, float *outLeft, float *outRight) {
-    float p = clampPan(pan);
-    float angle = (p + 1.0f) * (float)(M_PI * 0.25); // 0 (left) .. pi/2 (right)
-    float lg = cosf(angle);
-    float rg = sinf(angle);
-    // Slight floor keeps the far channel from going completely dead/harsh.
-    *outLeft = 0.25f + 0.75f * lg;
-    *outRight = 0.25f + 0.75f * rg;
+// Move the stereo image using its mid component while retaining most side information.
+static void applyStereoPan(float *left, float *right, float pan) {
+    float p = clampPan(pan) * 0.72f;
+    float mid = (*left + *right) * 0.5f;
+    float side = (*left - *right) * 0.5f;
+    float leftGain = sqrtf(1.0f - p);
+    float rightGain = sqrtf(1.0f + p);
+    float sideGain = 1.0f - fabsf(p) * 0.10f;
+    *left = mid * leftGain + side * sideGain;
+    *right = mid * rightGain - side * sideGain;
 }
 
 static float evaluate8DWave(double phase, float depth, int pattern) {
@@ -313,10 +314,7 @@ static void apply8DPanBlock(SGDSPEngine *engine, float *left, float *right) {
         for (uint32_t i = 0; i < kSGDSPEngineBlock; i++) {
             float target = panOn ? evaluate8DWave(phase, depth, pattern) : 0.0f;
             startPan += (target - startPan) * 0.015f;
-            float lg = 1.0f, rg = 1.0f;
-            panGainsForValue(startPan, &lg, &rg);
-            left[i] *= lg;
-            right[i] *= rg;
+            applyStereoPan(&left[i], &right[i], startPan);
             phase += phaseStep;
             if (phase >= 1.0) phase -= floor(phase);
         }
@@ -329,10 +327,7 @@ static void apply8DPanBlock(SGDSPEngine *engine, float *left, float *right) {
     float step = (targetPan - startPan) / (float)kSGDSPEngineBlock;
     for (uint32_t i = 0; i < kSGDSPEngineBlock; i++) {
         float p = startPan + step * (float)(i + 1);
-        float lg = 1.0f, rg = 1.0f;
-        panGainsForValue(p, &lg, &rg);
-        left[i] *= lg;
-        right[i] *= rg;
+        applyStereoPan(&left[i], &right[i], p);
     }
     engine->pan8DCurrent = targetPan;
 }

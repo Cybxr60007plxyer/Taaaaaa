@@ -23,6 +23,9 @@ static const SGDSPNumberKey kNumbers[] = {
     {SGKeyDSPConvolverMode,     {0, 2, 0, 1}},
     {SGKeyDSPReverbPreset,      {0, 8, 5, 1}},     // Plate
     {SGKeyDSPReverbAmount,      {0, 100, 35, 1}},
+    {SGKeyDSP8DSpeed,           {0.05, 1.0, 0.18, 0.01}},
+    {SGKeyDSP8DDepth,           {0.0, 1.0, 0.85, 0.01}},
+    {SGKeyDSP8DPattern,         {0, 2, 0, 1}},
     {SGKeyDSPStereoWideLevel,   {0, 100, 60, 1}},
     {SGKeyDSPCrossfeedMode,     {0, 2, 2, 1}},     // libbs2b's own default
     {SGKeyDSPTubeDrive,         {0, 18, 4, 0.5}},
