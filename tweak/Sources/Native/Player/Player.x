@@ -34,6 +34,33 @@ static UILabel *nativeLabelWithIdentifier(UIView *view, NSString *identifier) {
     return nil;
 }
 
+static UILabel *nativeLabelMatchingText(UIView *view,
+                                        NSArray<NSString *> *candidates,
+                                        UILabel *excluding) {
+    if (!view || !candidates.count) return nil;
+
+    if ([view isKindOfClass:UILabel.class] && view != excluding) {
+        UILabel *label = (UILabel *)view;
+        NSString *text = label.text ?: @"";
+        NSString *accessibility = label.accessibilityLabel ?: @"";
+
+        for (NSString *candidate in candidates) {
+            if (!candidate.length) continue;
+            if ([text isEqualToString:candidate] ||
+                [accessibility isEqualToString:candidate]) {
+                return label;
+            }
+        }
+    }
+
+    for (UIView *child in view.subviews) {
+        UILabel *found = nativeLabelMatchingText(child, candidates, excluding);
+        if (found) return found;
+    }
+
+    return nil;
+}
+
 static void dumpNativePlayerLabels(UIView *view,
                                    NSString *parentPath,
                                    NSMutableString *output) {
@@ -77,6 +104,17 @@ static void refreshNativePlayerInfo(void) {
 
     NSString *uri = SGURIString(track.URI) ?: @"(no URI)";
     NSDictionary *edit = SGTrackEditFor(uri, albumURI);
+    NSDictionary *originalMetadata = SGTrackOriginalMetadata(track);
+    if (![originalMetadata isKindOfClass:NSDictionary.class]) {
+        originalMetadata = metadata;
+    }
+
+    NSString *originalTitle =
+        [originalMetadata[@"title"] isKindOfClass:NSString.class]
+            ? originalMetadata[@"title"] : track.trackTitle;
+    NSString *originalArtist =
+        [originalMetadata[@"artist_name"] isKindOfClass:NSString.class]
+            ? originalMetadata[@"artist_name"] : track.artistName;
 
     NSString *titleText =
         [edit[@"title"] isKindOfClass:NSString.class] &&
@@ -109,18 +147,38 @@ static void refreshNativePlayerInfo(void) {
 
     dumpNativePlayerLabels(host, @"", dump);
 
-    if (![dump isEqualToString:sg_lastNativeDiagnostic]) {
-        sg_lastNativeDiagnostic = [dump copy];
-        SGLogLong(@"NATIVE_PLAYER_INFO", dump);
-    }
-
     UILabel *title = nativeLabelWithIdentifier(
         host, @"now-playing-title-label"
     );
+    if (!title) {
+        title = nativeLabelMatchingText(
+            host, @[originalTitle ?: @"", titleText ?: @""], nil
+        );
+    }
 
     UILabel *artist = nativeLabelWithIdentifier(
         host, @"now-playing-subtitle-label"
     );
+    if (!artist) {
+        artist = nativeLabelMatchingText(
+            host, @[originalArtist ?: @"", artistText ?: @""], title
+        );
+    }
+
+    [dump appendFormat:
+        @"\\nMatched title label: %@ text=%@ id=%@"
+         "\\nMatched artist label: %@ text=%@ id=%@",
+        title ? NSStringFromClass(title.class) : @"(not found)",
+        title.text ?: @"(nil)",
+        title.accessibilityIdentifier ?: @"(none)",
+        artist ? NSStringFromClass(artist.class) : @"(not found)",
+        artist.text ?: @"(nil)",
+        artist.accessibilityIdentifier ?: @"(none)"];
+
+    if (![dump isEqualToString:sg_lastNativeDiagnostic]) {
+        sg_lastNativeDiagnostic = [dump copy];
+        SGLogLong(@"NATIVE_PLAYER_INFO", dump);
+    }
 
     if (title && titleText.length &&
         ![title.text isEqualToString:titleText]) {
