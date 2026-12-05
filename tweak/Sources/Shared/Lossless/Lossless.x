@@ -118,7 +118,6 @@ static const double kRetrySeconds = 2;
 @end
 
 static SGLosslessCoordinator *sg_losslessCoordinator;
-static NSTimer *sg_losslessTimer;
 static BOOL sg_losslessEnabled;
 
 void SGLosslessEnable(void) {
@@ -128,7 +127,7 @@ void SGLosslessEnable(void) {
         sg_losslessCoordinator = [SGLosslessCoordinator new];
         SGAddPlayerStateObserver(sg_losslessCoordinator);
         // Position reports are not change callbacks, and a seek or resume shows only in the source's epoch.
-        sg_losslessTimer = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
+        [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
             [sg_losslessCoordinator tick];
         }];
     });
