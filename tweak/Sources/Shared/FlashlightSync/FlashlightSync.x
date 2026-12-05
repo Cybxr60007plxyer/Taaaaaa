@@ -94,7 +94,7 @@ static double SGFlashSecondsSince(uint64_t ticks) {
 
 static BOOL SGFlashPreferenceEnabled(void) {
     BOOL enabled = [[NSUserDefaults standardUserDefaults] boolForKey:SGKeyFlashlightEnabled];
-    if (enabled && SGAirPlayOutputActive() && !SGFlag(SGKeyAirPlayFlashlightEnabled, NO)) return NO;
+    if (enabled && SGAirPlayOutputActive() && ![[NSUserDefaults standardUserDefaults] boolForKey:SGKeyAirPlayFlashlightEnabled]) return NO;
     return enabled;
 }
 
