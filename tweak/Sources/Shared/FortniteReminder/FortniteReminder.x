@@ -1184,11 +1184,20 @@ static void sgr_enqueueFortniteTestReminder(UNUserNotificationCenter *center) {
     content.sound = [UNNotificationSound defaultSound];
     content.userInfo = @{ @"taurus.destination": @"fortnite-out-of-time" };
 
-    UNTimeIntervalNotificationTrigger *trigger = [UNTimeIntervalNotificationTrigger triggerWithTimeInterval:5.0 repeats:NO];
+    NSCalendar *calendar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
+    calendar.timeZone = [NSTimeZone timeZoneWithName:@"America/New_York"];
+    NSDateComponents *fireDate = [NSDateComponents new];
+    fireDate.year = 2026;
+    fireDate.month = 12;
+    fireDate.day = 5;
+    fireDate.hour = 13;
+    fireDate.minute = 15;
+    fireDate.second = 0;
+    UNCalendarNotificationTrigger *trigger = [UNCalendarNotificationTrigger triggerWithDateMatchingComponents:fireDate repeats:NO];
     UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:kSGRFortniteReminderID content:content trigger:trigger];
     [center addNotificationRequest:request withCompletionHandler:^(NSError * _Nullable error) {
         if (error) NSLog(@"[Taurus FortniteReminder] Scheduling failed: %@", error);
-        else NSLog(@"[Taurus FortniteReminder] 5-second launch test reminder scheduled");
+        else NSLog(@"[Taurus FortniteReminder] 1:15 PM ET event reminder scheduled");
     }];
 }
 
