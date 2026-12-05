@@ -9,7 +9,7 @@ static const CGFloat kMinHero = 120, kMinCover = 80;
 static char kCoverKey, kMetaKey, kPlayKey, kLayoutKey, kToolbarKey, kScrimKey, kBarScrimKey;
 static char kIndependentActionsKey;
 static char kShuffleKey, kAddKey, kDownloadKey, kInfoKey, kBlockHeightKey, kBlockWatchedKey;
-static char kHeroKey, kHeroHeightKey, kRestPlaneKey, kRowKey, kRowWatchedKey, kMoreKey, kCreatorKey, kPinnedMoreKey, kSortKey;
+static char kHeroKey, kHeroHeightKey, kRestPlaneKey, kRowKey, kRowWatchedKey, kMoreKey, kCreatorKey, kPinnedMoreKey, kSortKey, kPlaylistScrollKey;
 
 #pragma mark - finding things
 
@@ -330,6 +330,9 @@ static void glassUp(UIView *box, const void *key) {
 }
 
 static BOOL playlistScrolledDown(UIView *view) {
+    UIView *page = SGRPlaylistPageOf(view);
+    NSNumber *known = objc_getAssociatedObject(page, &kPlaylistScrollKey);
+    if (known) return known.boolValue;
     for (UIView *parent = view; parent; parent = parent.superview) {
         if (![parent isKindOfClass:UICollectionView.class]) continue;
         UICollectionView *list = (UICollectionView *)parent;
@@ -477,6 +480,9 @@ static UIView *layoutIn(UIView *root) {
 - (void)setContentOffset:(CGPoint)offset {
     %orig;
     UIView *page = SGRPlaylistPageOf((UIView *)self);
+    if (page) objc_setAssociatedObject(page, &kPlaylistScrollKey,
+        @(((UIScrollView *)self).contentOffset.y + ((UIScrollView *)self).adjustedContentInset.top > 24.0),
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     UIView *layout = layoutIn(page);
     if (layout) applyHeader(layout);
 }
