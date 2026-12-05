@@ -122,7 +122,24 @@
     [self sgr_refreshHeroCard];
 }
 
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (!self.statusTimer) {
+        __weak typeof(self) weakSelf = self;
+        self.statusTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *timer) {
+            [weakSelf sgr_refreshHeroCard];
+        }];
+    }
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [self.statusTimer invalidate];
+    self.statusTimer = nil;
+}
+
 - (void)dealloc {
+    [self.statusTimer invalidate];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
