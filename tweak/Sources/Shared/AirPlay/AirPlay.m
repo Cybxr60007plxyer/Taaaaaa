@@ -42,10 +42,12 @@ UIViewController *SGAirPlaySettingsPage(void) {
         footer:@"Lyrics are shown in Taurus's Live Activity/widget, not as a guaranteed tvOS overlay. Video availability and playback remain controlled by Spotify and the receiving device."];
 }
 
-%ctor {
-    [NSNotificationCenter.defaultCenter addObserverForName:AVAudioSessionRouteChangeNotification
-        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-            [[NSNotificationCenter defaultCenter] postNotificationName:SGAirPlayRouteDidChangeNotification object:nil];
-            SGFlashlightSyncSettingsChanged();
-        }];
+__attribute__((constructor)) static void SGAirPlayInitialize(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSNotificationCenter.defaultCenter addObserverForName:AVAudioSessionRouteChangeNotification
+            object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+                [[NSNotificationCenter defaultCenter] postNotificationName:SGAirPlayRouteDidChangeNotification object:nil];
+                SGFlashlightSyncSettingsChanged();
+            }];
+    });
 }
