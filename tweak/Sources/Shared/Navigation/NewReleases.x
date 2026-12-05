@@ -1,0 +1,106 @@
+#import "Core/SGCore.h"
+#import "Shared/Navigation/Links.h"
+#import "NewReleases.h"
+
+static NSInteger sg_newReleasesPhase;
+static NSUInteger sg_newReleasesGeneration;
+
+static BOOL visibleView(UIView *view) {
+    if (!view || view.hidden || view.alpha < 0.05 || !view.window) return NO;
+    for (UIView *parent = view.superview; parent; parent = parent.superview) {
+        if (parent.hidden || parent.alpha < 0.05) return NO;
+    }
+    return YES;
+}
+
+static BOOL controlHasTitle(UIControl *control, NSString *wanted) {
+    if ([control.accessibilityLabel caseInsensitiveCompare:wanted] == NSOrderedSame) return YES;
+    if ([control isKindOfClass:UIButton.class]) {
+        NSString *title = [(UIButton *)control titleForState:UIControlStateNormal];
+        if ([title caseInsensitiveCompare:wanted] == NSOrderedSame) return YES;
+    }
+    __block BOOL found = NO;
+    SGForEachView(control, ^(UIView *view) {
+        if (found || ![view isKindOfClass:UILabel.class]) return;
+        NSString *text = ((UILabel *)view).text;
+        if ([text caseInsensitiveCompare:wanted] == NSOrderedSame) found = YES;
+    });
+    return found;
+}
+
+static UIControl *findControl(UIView *root, NSString *title, BOOL requireVisible) {
+    __block UIControl *match = nil;
+    SGForEachView(root, ^(UIView *view) {
+        if (match || ![view isKindOfClass:UIControl.class]) return;
+        UIControl *control = (UIControl *)view;
+        if (!control.enabled || (requireVisible && !visibleView(control))) return;
+        if (controlHasTitle(control, title)) match = control;
+    });
+    return match;
+}
+
+static void revealHomePills(UIView *scroll) {
+    for (UIView *view = scroll; view; view = view.superview) {
+        if (view.hidden) view.hidden = NO;
+        if (view.alpha < 1) view.alpha = 1;
+        view.userInteractionEnabled = YES;
+        view.accessibilityElementsHidden = NO;
+        if ([NSStringFromClass(view.class) containsString:@"HomeHeaderView"]) break;
+    }
+}
+
+static void advanceNewReleases(UIWindow *window) {
+    NSInteger phase = sg_newReleasesPhase;
+    if (!phase || !window) return;
+
+    __block UIView *pillScroll = nil;
+    SGForEachView(window, ^(UIView *view) {
+        if (!pillScroll && [NSStringFromClass(view.class) containsString:@"PillScrollView"]) pillScroll = view;
+    });
+    if (pillScroll) revealHomePills(pillScroll);
+
+    if (phase == 1) {
+        UIControl *music = pillScroll ? findControl(pillScroll, @"Music", YES) : nil;
+        if (!music) return;
+        sg_newReleasesPhase = 2;
+        SGLog(@"new releases: selecting Home Music filter");
+        [music sendActionsForControlEvents:UIControlEventTouchUpInside];
+        return;
+    }
+
+    UIControl *following = findControl(window, @"Following", YES);
+    if (!following) return;
+    sg_newReleasesPhase = 0;
+    SGLog(@"new releases: selecting Music Following feed");
+    [following sendActionsForControlEvents:UIControlEventTouchUpInside];
+}
+
+void SGOpenNewReleasesTab(void) {
+    sg_newReleasesPhase = 1;
+    NSUInteger generation = ++sg_newReleasesGeneration;
+    NSURL *home = [NSURL URLWithString:@"spotify:home"];
+    if (!SGOpenSpotifyURI(home)) {
+        sg_newReleasesPhase = 0;
+        SGLog(@"new releases: Spotify Home could not be opened");
+        return;
+    }
+    SGLog(@"new releases: opened Home, waiting for Music and Following filters");
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (sg_newReleasesGeneration == generation && sg_newReleasesPhase) {
+            sg_newReleasesPhase = 0;
+            SGLog(@"new releases: filter navigation timed out; left Spotify on Home");
+        }
+    });
+}
+
+%hook UIWindow
+- (void)layoutSubviews {
+    %orig;
+    if (sg_newReleasesPhase) advanceNewReleases((UIWindow *)self);
+}
+%end
+
+%ctor {
+    %init;
+    SGRequireClasses(@[@"_TtC14Home_PillUIKit14PillScrollView"]);
+}
