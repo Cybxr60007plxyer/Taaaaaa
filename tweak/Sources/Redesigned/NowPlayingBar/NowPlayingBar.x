@@ -27,7 +27,7 @@
 @end
 
 static const CGFloat kCardRadius = 24;
-static char kGlassKey, kProgressViewKey, kProgressAlphaKey;
+static char kGlassKey, kProgressViewKey, kProgressAlphaKey, kProgressHiddenKey;
 
 static __weak UIVisualEffectView *sg_cardGlass;
 static __weak UIView *sg_cardArtwork;
@@ -235,10 +235,23 @@ static CGFloat progressThickness(void) {
 
 static BOOL isProgressLine(UIView *view, UIView *card) {
     if (!view || !card || view == card || !view.superview || !view.window || !card.window) return NO;
+
+    // Never mistake Taurus's own progress track/fill for Spotify's original line.
+    UIView *custom = objc_getAssociatedObject(card, &kProgressViewKey);
+    if (custom && (view == custom || SGIsInside(view, custom))) return NO;
+
     CGSize size = view.bounds.size;
     if (size.height <= 0 || size.height > 10 || size.width < MAX(200, card.bounds.size.width * 0.7)) return NO;
     CGRect frame = [view convertRect:view.bounds toView:card];
     return CGRectGetMaxY(frame) >= card.bounds.size.height - 14;
+}
+
+static void restoreOriginalProgressLine(UIView *line) {
+    if (!line) return;
+    NSNumber *originalAlpha = objc_getAssociatedObject(line, &kProgressAlphaKey);
+    NSNumber *originalHidden = objc_getAssociatedObject(line, &kProgressHiddenKey);
+    if (originalHidden) line.hidden = originalHidden.boolValue;
+    if (originalAlpha) line.alpha = originalAlpha.doubleValue;
 }
 
 static void updateMiniProgress(void) {
@@ -246,16 +259,25 @@ static void updateMiniProgress(void) {
     UIView *line = sg_progressLine;
     UIView *custom = sg_miniProgressView;
     if (!custom || !custom.window) return;
+
     BOOL enabled = progressBarEnabled();
     BOOL transitioning = !SGIsInside(custom, sgr_nowPlayingRoot) || SGPlayerTransitionEnds() > 0;
+    CGFloat thick = progressThickness();
+    BOOL showCustom = enabled && !transitioning && thick > 0;
+
+    // The higher line is Spotify's native progress view. Hide it completely while
+    // Taurus's lower, inset line is active; restore its exact prior state for morphs
+    // and whenever the custom progress option is disabled.
     if (line && line.window) {
         NSNumber *originalAlpha = objc_getAssociatedObject(line, &kProgressAlphaKey);
-        BOOL hideOriginal = enabled && !transitioning && SGIsInside(line, sgr_nowPlayingRoot);
-        if (originalAlpha) line.alpha = hideOriginal ? 0 : originalAlpha.doubleValue;
+        NSNumber *originalHidden = objc_getAssociatedObject(line, &kProgressHiddenKey);
+        if (originalHidden) line.hidden = showCustom ? YES : originalHidden.boolValue;
+        if (originalAlpha) line.alpha = showCustom ? 0 : originalAlpha.doubleValue;
     }
-    CGFloat thick = progressThickness();
-    custom.hidden = !enabled || transitioning || thick <= 0;
-    if (!enabled || transitioning || thick <= 0) return;
+
+    custom.hidden = !showCustom;
+    if (!showCustom) return;
+
     id state = sg_safePlayerState();
     if (!state) {
         [(SGRMiniProgressView *)custom setProgress:0 thickness:thick];
@@ -275,12 +297,12 @@ static void ensureMiniProgress(UIView *card) {
         if (!line && isProgressLine(view, card)) line = view;
     });
     if (sg_progressLine && sg_progressLine != line) {
-        NSNumber *oldAlpha = objc_getAssociatedObject(sg_progressLine, &kProgressAlphaKey);
-        if (oldAlpha) sg_progressLine.alpha = oldAlpha.doubleValue;
+        restoreOriginalProgressLine(sg_progressLine);
     }
     sg_progressLine = line;
     if (line && !objc_getAssociatedObject(line, &kProgressAlphaKey)) {
         objc_setAssociatedObject(line, &kProgressAlphaKey, @(line.alpha), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(line, &kProgressHiddenKey, @(line.hidden), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     SGRMiniProgressView *progress = objc_getAssociatedObject(card, &kProgressViewKey);
     if (!progress) {
