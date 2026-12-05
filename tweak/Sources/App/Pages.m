@@ -28,7 +28,7 @@
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Kit/SGRAccent.h"
 
-NSString *const SGRedesignedUIInfo = @"Taurus 2's redesigned look, leaning towards Apple Music's style. It is not compatible with the legacy look's settings.\n\nThe legacy look gives you more freedom, yet still looks like Spotify.";
+NSString *const SGRedesignedUIInfo = @"Switch between Spotify's original interface and Taurus's redesigned interface. Apple Music and MP3 Player styles are available in Appearance.";
 NSNotificationName const SGSidebarBadgeTextDidChangeNotification = @"spotifyglass.sidebarBadgeTextDidChange";
 
 static NSString *sidebarBadgeText(void) {
@@ -97,6 +97,7 @@ static SGModRow *sidebarBadgeTextRow(void) {
 
 void SGSetRedesignedUI(BOOL on) {
     SGSetEnabled(SGKeyRedesign, on);
+    SGSetInt(SGKeyAppearanceMode, on ? SGAppearanceModeAppleMusic : SGAppearanceModeClassic);
 }
 
 static void offerRestart(BOOL on) {
@@ -135,7 +136,10 @@ UIViewController *SGAppearanceSettingsPage(void) {
     });
     mode.info = @"Classic keeps Spotify's original interface. Apple Music uses Taurus's redesigned interface. MP3 Player gives the redesigned player a compact, squared-off retro treatment. Changes apply after restarting Spotify.";
     [rows addObject:SGWithSymbol(mode, @"paintbrush.pointed")];
-    if (!SGRedesignAvailable() || SGAppearanceModeStored() == SGAppearanceModeClassic) {
+    if (!SGRedesignAvailable()) {
+        [rows addObject:unavailableRow()];
+        [rows addObjectsFromArray:SGNativeAppearanceRows()];
+    } else if (SGAppearanceModeStored() == SGAppearanceModeClassic) {
         [rows addObjectsFromArray:SGNativeAppearanceRows()];
     } else {
         [rows addObjectsFromArray:SGRAppearanceRows()];
