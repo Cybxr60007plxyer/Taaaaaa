@@ -23,6 +23,7 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Navbar/Navbar.h"
+#import "Native/Home/Home.h"
 #import "Home.h"
 
 // Tries at finding the tab's name before settling for the English one: a miss walks the window.
@@ -38,6 +39,10 @@ static CGFloat sg_scrollProgress;
 static const CGFloat kFadeDistance = 48;
 static NSString *sg_tabName;
 static BOOL sg_revealFiltersForNavigation;
+
+static BOOL showHomeFilters(void) {
+    return sg_revealFiltersForNavigation || (SGFlag(SGKeyHomeShowFilters, YES) && !SGHidden(SGHideHomePills));
+}
 
 static void vanish(UIView *view) {
     if (!view) return;
@@ -137,7 +142,10 @@ static void applyScroll(UIScrollView *list) {
     p = MAX(0, MIN(1, p));
     sg_scrollProgress = p;
     if (sg_bar && sg_bar.alpha != p) sg_bar.alpha = p;
-    if (sg_title && sg_title.alpha != 1 - p) sg_title.alpha = 1 - p;
+    if (sg_title) {
+        CGFloat titleAlpha = showHomeFilters() ? 0 : 1 - p;
+        if (sg_title.alpha != titleAlpha) sg_title.alpha = titleAlpha;
+    }
     if (sg_face) {
         BOOL visible = SGFlag(SGRKeyNavbarProfilePhoto, YES);
         CGFloat alpha = visible ? 1 - p : 0;
@@ -196,16 +204,20 @@ static void layoutHeader(UIViewController *page) {
     // Everything else in the stack goes; a part that holds the avatar stays.
     for (UIView *part in stack.arrangedSubviews) {
         if (face && [face isDescendantOfView:part]) continue;
-        if (sg_revealFiltersForNavigation) {
+        {
             __block BOOL holdsPills = NO;
             SGForEachView(part, ^(UIView *view) {
                 if ([NSStringFromClass(view.class) containsString:@"PillScrollView"]) holdsPills = YES;
             });
             if (holdsPills) {
-                part.hidden = NO;
-                part.alpha = 1;
-                part.userInteractionEnabled = YES;
-                part.accessibilityElementsHidden = NO;
+                if (showHomeFilters()) {
+                    part.hidden = NO;
+                    part.alpha = 1;
+                    part.userInteractionEnabled = YES;
+                    part.accessibilityElementsHidden = NO;
+                } else {
+                    vanish(part);
+                }
                 continue;
             }
         }
@@ -234,7 +246,7 @@ static void layoutHeader(UIViewController *page) {
     if (!CGRectEqualToRect(title.frame, frame)) title.frame = frame;
 
     sg_title = title;
-    if (sg_revealFiltersForNavigation) title.alpha = 0;
+    title.alpha = showHomeFilters() ? 0 : 1 - sg_scrollProgress;
     sg_face = face;
     UIView *wrapper = header.superview;
     if (wrapper && SGRHomeGlassStyle()) {

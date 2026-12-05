@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 
 #define SGKeyHomeGradient @"spotifyglass.homeGradient"
+#define SGKeyHomeShowFilters @"spotifyglass.redesign.home.showFilters"
 
 // Parts of Home to hide, one switch each (HomeDeclutter.x). An unset switch is off.
 #define SGHideHomeShortcuts @"spotifyglass.hide.homeShortcuts"
