@@ -31,9 +31,10 @@ static BOOL controlHasTitle(UIControl *control, NSString *wanted) {
 static UIControl *findControl(UIView *root, NSString *title, BOOL requireVisible) {
     __block UIControl *match = nil;
     SGForEachView(root, ^(UIView *view) {
-        if (match || ![view isKindOfClass:UIControl.class]) return;
+        if (![view isKindOfClass:UIControl.class]) return;
         UIControl *control = (UIControl *)view;
         if (!control.enabled || (requireVisible && !visibleView(control))) return;
+        // Prefer the innermost actual button over an enclosing control that merely contains its label.
         if (controlHasTitle(control, title)) match = control;
     });
     return match;
