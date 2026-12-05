@@ -13,6 +13,7 @@
 // stays at. Holding it at full size through the transition made it land large and spring down after, or
 // grow before a close.
 #import "Core/SGCore.h"
+#import "Core/SGUIMode.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Shared/Haptics/Haptics.h"
@@ -142,7 +143,7 @@ static void syncLocalCanvasOnCover(UIView *cover, CGFloat cornerRadius) {
 static void syncAllLocalCanvases(void) {
     for (UIView *tilt in sg_tilts.allObjects) {
         UIView *cover = coverIn(tilt);
-        if (cover) syncLocalCanvasOnCover(cover, SGRRadiusArtwork);
+        if (cover) syncLocalCanvasOnCover(cover, coverRadius);
     }
 }
 
@@ -347,12 +348,15 @@ static void watchHold(UIView *tilt) {
         if (!CGRectEqualToRect(image.frame, cover.bounds)) image.bounds = image.bounds, image.center = image.center;
     }
 
-    cover.layer.cornerRadius = SGRRadiusArtwork;
+    BOOL mp3Style = SGAppearanceModeStored() == SGAppearanceModeMP3;
+    CGFloat coverRadius = mp3Style ? 3.0 : SGRRadiusArtwork;
+    cover.layer.cornerRadius = coverRadius;
     cover.layer.cornerCurve = kCACornerCurveContinuous;
     cover.clipsToBounds = YES;
     SGRShadowPlate *plate = SGRShadowPlateIn(tilt, &kPlateKey);
     plate.bounds = cover.bounds;
     plate.center = cover.center;
+    plate.alpha = mp3Style ? 0.0 : 1.0;
     // The same value an animation in flight is heading to, so a layout pass never cuts one short.
     scaleCover(tilt, currentScale());
     syncLocalCanvasOnCover(cover, SGRRadiusArtwork);

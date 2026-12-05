@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Core/SGUIMode.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Pages.h"
@@ -120,30 +121,31 @@ static SGModRow *unavailableRow(void) {
 
 UIViewController *SGAppearanceSettingsPage(void) {
     NSMutableArray<SGModRow *> *rows = [NSMutableArray array];
-    if (!SGRedesignAvailable()) {
-        [rows addObject:unavailableRow()];
+    NSArray<NSString *> *choices = SGRedesignAvailable() ? @[@"Classic Spotify", @"Apple Music", @"MP3 Player"] : @[@"Classic Spotify"];
+    SGModRow *mode = SGMenuRow(@"Spotify appearance", choices, ^NSString *{
+        NSInteger selected = SGAppearanceModeStored();
+        if (selected < 0 || selected >= (NSInteger)choices.count) selected = 0;
+        return choices[(NSUInteger)selected];
+    }, ^(NSInteger index) {
+        SGAppearanceMode selected = (SGAppearanceMode)MAX(0, MIN((NSInteger)SGAppearanceModeMP3, index));
+        if (!SGRedesignAvailable()) selected = SGAppearanceModeClassic;
+        SGSetInt(SGKeyAppearanceMode, selected);
+        SGSetEnabled(SGKeyRedesign, selected != SGAppearanceModeClassic);
+        offerRestart(selected != SGAppearanceModeClassic);
+    });
+    mode.info = @"Classic keeps Spotify's original interface. Apple Music uses Taurus's redesigned interface. MP3 Player gives the redesigned player a compact, squared-off retro treatment. Changes apply after restarting Spotify.";
+    [rows addObject:SGWithSymbol(mode, @"paintbrush.pointed")];
+    if (!SGRedesignAvailable() || SGAppearanceModeStored() == SGAppearanceModeClassic) {
         [rows addObjectsFromArray:SGNativeAppearanceRows()];
     } else {
-        SGModRow *redesign = SGOptionRow(@"Redesigned UI", nil, SGKeyRedesign);
-        redesign.glows = YES;
-        redesign.info = SGRedesignedUIInfo;
-        redesign.changed = ^(BOOL on) {
-            SGSetRedesignedUI(on);
-            offerRestart(on);
-        };
-        [rows addObject:SGWithSymbol(redesign, @"sparkles")];
-        if (SGRedesignedUIStored()) {
-            [rows addObjectsFromArray:SGRAppearanceRows()];
-            [rows addObject:SGRHomeStyleRow()];
-            [rows addObject:SGRHomeTopPicksRow()];
-            [rows addObjectsFromArray:SGRHomeGradientRows()];
-        } else {
-            [rows addObjectsFromArray:SGNativeAppearanceRows()];
-        }
-        [rows addObjectsFromArray:SGAppFontRows()];
+        [rows addObjectsFromArray:SGRAppearanceRows()];
+        [rows addObject:SGRHomeStyleRow()];
+        [rows addObject:SGRHomeTopPicksRow()];
+        [rows addObjectsFromArray:SGRHomeGradientRows()];
     }
+    if (SGRedesignAvailable()) [rows addObjectsFromArray:SGAppFontRows()];
     [rows addObject:sidebarBadgeTextRow()];
-    SGModSection *section = SGNotedSection(nil, rows, @"Some changes apply after you restart Spotify.");
+    SGModSection *section = SGNotedSection(nil, rows, @"Appearance changes require a Spotify restart.");
     return [[SGModPage alloc] initWithTitle:@"Appearance" intro:nil sections:@[section] footer:nil];
 }
 
