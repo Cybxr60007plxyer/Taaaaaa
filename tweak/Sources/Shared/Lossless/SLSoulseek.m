@@ -228,7 +228,7 @@ static BOOL slFormatAllowed(SLResult *file) {
     if (minimumDepth != 24) minimumDepth = 16;
     if ([file.format isEqualToString:@"flac"] && !allowFLAC) return NO;
     if ([file.format isEqualToString:@"m4a"] && !allowM4A) return NO;
-    if (file.bitDepth > 0 && file.bitDepth < minimumDepth) return NO;
+    if (file.bitDepth < minimumDepth) return NO;
     return YES;
 }
 
