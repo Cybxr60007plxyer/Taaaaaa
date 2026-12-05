@@ -491,7 +491,8 @@ static void sgr_presentFortniteEventPage(void) {
     NSError *playerError = nil;
     AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithData:sgr_fortniteAudioData(kind) error:&playerError];
     if (!player) {
-        NSLog(@"[Taurus FortniteReminder] Effect player creation failed: %@", playerError);
+        NSLog(@"[Taurus FortniteReminder] Effect player creation failed: %@; using system cue", playerError);
+        AudioServicesPlaySystemSound(1057);
         return;
     }
     self.effectPlayer = player;
