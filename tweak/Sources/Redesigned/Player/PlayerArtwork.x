@@ -348,15 +348,17 @@ static void watchHold(UIView *tilt) {
         if (!CGRectEqualToRect(image.frame, cover.bounds)) image.bounds = image.bounds, image.center = image.center;
     }
 
-    BOOL mp3Style = SGAppearanceModeStored() == SGAppearanceModeMP3;
-    CGFloat coverRadius = mp3Style ? 3.0 : SGRRadiusArtwork;
+    SGAppearanceMode appearance = SGAppearanceModeStored();
+    BOOL mp3Style = appearance == SGAppearanceModeMP3;
+    BOOL appleMusicStyle = appearance == SGAppearanceModeAppleMusic;
+    CGFloat coverRadius = mp3Style ? 3.0 : (appleMusicStyle ? 12.0 : SGRRadiusArtwork);
     cover.layer.cornerRadius = coverRadius;
     cover.layer.cornerCurve = kCACornerCurveContinuous;
     cover.clipsToBounds = YES;
     SGRShadowPlate *plate = SGRShadowPlateIn(tilt, &kPlateKey);
     plate.bounds = cover.bounds;
     plate.center = cover.center;
-    plate.alpha = mp3Style ? 0.0 : 1.0;
+    plate.alpha = (mp3Style || appleMusicStyle) ? 0.0 : 1.0;
     // The same value an animation in flight is heading to, so a layout pass never cuts one short.
     scaleCover(tilt, currentScale());
     syncLocalCanvasOnCover(cover, coverRadius);

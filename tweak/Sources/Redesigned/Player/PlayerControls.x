@@ -1,11 +1,15 @@
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import "Core/SGCore.h"
+#import "Core/SGUIMode.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Player.h"
 
-static const CGFloat kSkipGlyphSize = 32, kPlayGlyphSize = 44;
+static const CGFloat kSkipGlyphSize = 32;
+static CGFloat playGlyphSize(void) {
+    return SGAppearanceModeStored() == SGAppearanceModeAppleMusic ? 50.0 : 44.0;
+}
 static const NSTimeInterval kTapTrust = 0.6;
 
 static char kPreviousKey, kNextKey, kPlayKey, kGlyphKey, kTakeKey, kRemainingKey;
@@ -214,7 +218,7 @@ static void playGlyph(UIView *host) {
     }
 
     SPTPlayerState *state = SGPlayerState();
-    SGRGlyphView *glyph = glyphFor(play, symbolFor(resolvedPausedState(state, YES)), kPlayGlyphSize);
+    SGRGlyphView *glyph = glyphFor(play, symbolFor(resolvedPausedState(state, YES)), playGlyphSize());
     keepOnTop(glyph, button);
     sg_playView = play;
     sg_playButton = button;
