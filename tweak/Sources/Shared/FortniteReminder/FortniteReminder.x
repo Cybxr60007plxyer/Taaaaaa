@@ -364,17 +364,17 @@ static void sgr_presentFortniteEventPage(void) {
     self.tokenImageView.backgroundColor = [UIColor colorWithRed:0.20 green:0.13 blue:0.045 alpha:1];
     [hero addSubview:self.tokenImageView];
 
-    UILabel *eyebrow = [self label:@"FORTNITE  /  CHAPTER FINALE" size:10 weight:UIFontWeightBold color:[UIColor colorWithRed:1 green:0.78 blue:0.38 alpha:1]];
+    UILabel *eyebrow = [self label:@"FORTNITE  /  GENO: OVERRIDE" size:10 weight:UIFontWeightBold color:[UIColor colorWithRed:1 green:0.78 blue:0.38 alpha:1]];
     eyebrow.textAlignment = NSTextAlignmentCenter;
     [hero addSubview:eyebrow];
     eyebrow.translatesAutoresizingMaskIntoConstraints = NO;
 
-    UILabel *title = [self label:@"OUT OF TIME" size:34 weight:UIFontWeightBlack color:UIColor.whiteColor];
+    UILabel *title = [self label:@"GENO’S PERFECT WORLD" size:34 weight:UIFontWeightBlack color:UIColor.whiteColor];
     title.textAlignment = NSTextAlignmentCenter;
     [hero addSubview:title];
     title.translatesAutoresizingMaskIntoConstraints = NO;
 
-    UILabel *subtitle = [self label:@"THE FINAL COUNTDOWN STARTS NOW" size:10 weight:UIFontWeightSemibold color:[UIColor colorWithWhite:1 alpha:0.62]];
+    UILabel *subtitle = [self label:@"THE ZERO POINT BELONGS TO GENO" size:10 weight:UIFontWeightSemibold color:[UIColor colorWithWhite:1 alpha:0.62]];
     subtitle.textAlignment = NSTextAlignmentCenter;
     [hero addSubview:subtitle];
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
@@ -733,24 +733,25 @@ static void sgr_presentFortniteEventPage(void) {
     self.eventTokenView = [[UIImageView alloc] initWithImage:self.tokenImageView.image];
     self.eventTokenView.translatesAutoresizingMaskIntoConstraints = NO;
     self.eventTokenView.contentMode = UIViewContentModeScaleAspectFit;
+    self.eventTokenView.image = nil;
     self.eventTokenView.alpha = 0.0;
     self.eventTokenView.transform = CGAffineTransformMakeScale(0.35, 0.35);
     [overlay addSubview:self.eventTokenView];
 
-    UILabel *phase = [self label:@"THE ISLAND IS IN DANGER" size:10 weight:UIFontWeightBlack color:[UIColor colorWithRed:1 green:0.78 blue:0.35 alpha:1]];
+    UILabel *phase = [self label:@"INCOMING TRANSMISSION // THE SEVEN" size:10 weight:UIFontWeightBlack color:[UIColor colorWithRed:1 green:0.78 blue:0.35 alpha:1]];
     phase.textAlignment = NSTextAlignmentCenter;
     phase.translatesAutoresizingMaskIntoConstraints = NO;
     [overlay addSubview:phase];
     self.eventPhaseLabel = phase;
 
-    UILabel *headline = [self label:@"THE ISLAND IS\nFALLING APART" size:35 weight:UIFontWeightBlack color:UIColor.whiteColor];
+    UILabel *headline = [self label:@"THE VISITOR\nWAS NEVER THE VISITOR" size:35 weight:UIFontWeightBlack color:UIColor.whiteColor];
     headline.textAlignment = NSTextAlignmentCenter;
     headline.numberOfLines = 2;
     headline.translatesAutoresizingMaskIntoConstraints = NO;
     [overlay addSubview:headline];
     self.eventHeadlineLabel = headline;
 
-    UILabel *detail = [self label:@"The Zero Point is out of control." size:13 weight:UIFontWeightMedium color:[UIColor colorWithWhite:1 alpha:0.72]];
+    UILabel *detail = [self label:@"Geno has been hiding in plain sight. The founder of the Imagined Order is back." size:13 weight:UIFontWeightMedium color:[UIColor colorWithWhite:1 alpha:0.72]];
     detail.textAlignment = NSTextAlignmentCenter;
     detail.numberOfLines = 0;
     detail.translatesAutoresizingMaskIntoConstraints = NO;
@@ -820,37 +821,53 @@ static void sgr_presentFortniteEventPage(void) {
     self.eventElapsed += 1;
     NSInteger t = self.eventElapsed;
     if (t == 5) {
-        self.eventPhaseLabel.text = @"THE ISLAND IS BREAKING APART";
-        self.eventHeadlineLabel.text = @"THE ZERO POINT\nIS UNSTABLE";
-        self.eventDetailLabel.text = @"Get ready. Something is coming.";
+        self.eventPhaseLabel.text = @"THE SEVEN UNCOVER THE TRUTH";
+        self.eventHeadlineLabel.text = @"GENO WAS\nTHE VISITOR";
+        self.eventDetailLabel.text = @"The man who stood beside the Seven was the founder of the Imagined Order.";
         [self playFortniteEffect:1 volume:0.95];
         [UIView animateWithDuration:1.0 animations:^{
-            self.eventTokenView.transform = CGAffineTransformMakeScale(1.18, 1.18);
+            self.eventCoreView.transform = CGAffineTransformMakeScale(1.18, 1.18);
             self.eventCoreView.alpha = 0.72;
         }];
-    } else if (t == 13) {
-        self.eventPhaseLabel.text = @"THE ZERO POINT IS OVERLOADING";
-        self.eventHeadlineLabel.text = @"THE TOKEN\nIS POWERING UP";
-        self.eventDetailLabel.text = @"Everything is being pulled toward the Zero Point.";
+    } else if (t == 11) {
+        self.eventPhaseLabel.text = @"JONES IS DOWN";
+        self.eventHeadlineLabel.text = @"THE WARNING\nCAME TOO LATE";
+        self.eventDetailLabel.text = @"Geno shoots Jones. Hope, Order and Slone are left to uncover what he has done.";
         [self playFortniteEffect:4 volume:1.0];
-        [UIView animateWithDuration:1.1 animations:^{
-            self.eventTokenView.transform = CGAffineTransformMakeScale(0.82, 0.82);
-            self.eventTokenView.alpha = 0.75;
-            self.eventCoreView.transform = CGAffineTransformMakeScale(1.28, 1.28);
+        [UIView animateWithDuration:0.8 animations:^{
+            self.eventCoreView.transform = CGAffineTransformMakeScale(0.86, 0.86);
+            self.eventCoreView.alpha = 0.48;
         }];
-    } else if (t == 22) {
-        self.eventPhaseLabel.text = @"THIS IS IT";
-        self.eventHeadlineLabel.text = @"3… 2… 1…";
-        self.eventDetailLabel.text = @"HOLD ON TIGHT";
+    } else if (t == 17) {
+        self.eventPhaseLabel.text = @"THE STABILIZER IS COMPROMISED";
+        self.eventHeadlineLabel.text = @"OVERRIDE\nACCEPTED";
+        self.eventDetailLabel.text = @"Geno's backdoor takes control. Slone shuts the Stabilizer down, but the Island is thrown back into the Loop.";
         [self playFortniteEffect:1 volume:1.0];
-        [UIView animateWithDuration:0.7 animations:^{
-            self.eventTokenView.transform = CGAffineTransformMakeScale(1.55, 1.55);
-            self.eventTokenView.alpha = 1.0;
+        [UIView animateWithDuration:0.9 animations:^{
+            self.eventCoreView.transform = CGAffineTransformMakeScale(1.30, 1.30);
+            self.eventCoreView.alpha = 1.0;
         }];
-    } else if (t == 27) {
-        self.eventPhaseLabel.text = @"THE ISLAND IS SAFE";
-        self.eventHeadlineLabel.text = @"OUT OF TIME";
-        self.eventDetailLabel.text = @"The storm has passed. You made it.";
+    } else if (t == 23) {
+        self.eventPhaseLabel.text = @"GENO'S MACHINE IS ONLINE";
+        self.eventHeadlineLabel.text = @"REALITY\nUNDER HIS RULE";
+        self.eventDetailLabel.text = @"The Zero Point is caged. Geno's Machine is turning the Island into his idea of perfection.";
+        [self playFortniteEffect:4 volume:1.0];
+        [UIView animateWithDuration:1.0 animations:^{
+            self.eventCoreView.transform = CGAffineTransformMakeScale(1.52, 1.52);
+        }];
+    } else if (t == 29) {
+        self.eventPhaseLabel.text = @"THE LAST CHANCE";
+        self.eventHeadlineLabel.text = @"FIND THE\nZERO POINT SLIVER";
+        self.eventDetailLabel.text = @"Hope, Jones and Slone need the Sliver. Geno has put a bounty on it — and on Jones.";
+        [self playFortniteEffect:1 volume:1.0];
+        [UIView animateWithDuration:0.8 animations:^{
+            self.eventCoreView.transform = CGAffineTransformMakeScale(0.72, 0.72);
+            self.eventCoreView.alpha = 0.85;
+        }];
+    } else if (t == 35) {
+        self.eventPhaseLabel.text = @"GENO'S MESSAGE";
+        self.eventHeadlineLabel.text = @"YOU ARE\nOUT OF TIME";
+        self.eventDetailLabel.text = @"The treasure hunt was never the real threat. Geno's Machine is still destroying the Island.";
         [self playFortniteEffect:4 volume:1.0];
         UIView *flash = [[UIView alloc] initWithFrame:self.eventOverlay.bounds];
         flash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -858,8 +875,7 @@ static void sgr_presentFortniteEventPage(void) {
         flash.alpha = 0.0;
         [self.eventOverlay addSubview:flash];
         [UIView animateWithDuration:0.12 animations:^{
-            flash.alpha = 1.0;
-            self.eventTokenView.alpha = 0.0;
+            flash.alpha = 0.9;
             self.eventCoreView.alpha = 0.0;
         } completion:^(BOOL finished) {
             [UIView animateWithDuration:0.75 animations:^{
@@ -871,10 +887,10 @@ static void sgr_presentFortniteEventPage(void) {
                 [flash removeFromSuperview];
             }];
         }];
-    } else if (t == 33) {
-        self.eventPhaseLabel.text = @"THAT’S THE END";
-        self.eventHeadlineLabel.text = @"THANKS FOR\nPLAYING";
-        self.eventDetailLabel.text = @"The event is over. Thanks for being here.";
+    } else if (t == 42) {
+        self.eventPhaseLabel.text = @"CHAPTER FINALE // OUT OF TIME";
+        self.eventHeadlineLabel.text = @"TO BE\nCONTINUED";
+        self.eventDetailLabel.text = @"Geno's next move has not been revealed. The Zero Point is still in danger.";
         [UIView animateWithDuration:0.8 animations:^{
             self.eventHeadlineLabel.transform = CGAffineTransformMakeScale(1.06, 1.06);
         }];
@@ -893,7 +909,7 @@ static void sgr_presentFortniteEventPage(void) {
             [finish.widthAnchor constraintEqualToConstant:170],
             [finish.heightAnchor constraintEqualToConstant:50]
         ]];
-    } else if (t >= 45) {
+    } else if (t >= 52) {
         [self.eventStageTimer invalidate];
         self.eventStageTimer = nil;
     }
