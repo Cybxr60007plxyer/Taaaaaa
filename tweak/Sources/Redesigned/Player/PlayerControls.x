@@ -297,33 +297,41 @@ static void suppressToggleVisuals(UIView *root, SGRGlyphView *glyph) {
     }
 }
 
-static char kToggleObserverKey;
+static char kToggleHostObserverKey;
 
 static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void *key, NSString *symbol) {
     if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
+
+    // The identified Spotify control can be a Swift class that SGRObserveLayout
+    // deliberately will not subclass. Observe the nearest eligible ancestor
+    // instead, then re-find both controls after each completed layout pass.
+    if (![objc_getAssociatedObject(host, &kToggleHostObserverKey) boolValue]) {
+        objc_setAssociatedObject(host, &kToggleHostObserverKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        __weak UIView *weakHost = host;
+        BOOL observed = NO;
+        for (UIView *candidate = host; candidate; candidate = candidate.superview) {
+            if (SGRObserveLayout(candidate, ^(UIView *laidOut) {
+                UIView *currentHost = weakHost;
+                if (!currentHost) return;
+                appleMusicToggleGlyph(currentHost, @"Components.UI.ShuffleButton", &kShuffleKey, @"shuffle");
+                appleMusicToggleGlyph(currentHost, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
+            })) {
+                observed = YES;
+                break;
+            }
+        }
+        if (!observed) {
+            SGLog(@"apple music controls: no eligible ancestor layout observer; controller layout callbacks will continue refreshing toggle artwork");
+        }
+    }
+
     UIView *button = SGRFindByIdentifier(host, identifier, key);
     if (!button) return;
 
     SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
     suppressToggleVisuals(button, glyph);
 
-    // Observe the actual identified wrapper, which may be a Swift UIView rather
-    // than UIButton. SGRSuppress also keeps each suppressed visual hidden if
-    // Spotify tries to restore it between layout passes.
-    if (![objc_getAssociatedObject(button, &kToggleObserverKey) boolValue]) {
-        objc_setAssociatedObject(button, &kToggleObserverKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        __weak UIView *weakButton = button;
-        __weak SGRGlyphView *weakGlyph = glyph;
-        if (!SGRObserveLayout(button, ^(UIView *laidOut) {
-            UIView *currentButton = weakButton;
-            SGRGlyphView *currentGlyph = weakGlyph;
-            if (currentButton && currentGlyph) suppressToggleVisuals(currentButton, currentGlyph);
-        })) {
-            SGLog(@"apple music controls: %@ wrapper layout cannot be observed; persistent visual suppression is active", identifier);
-        }
-    }
-
-    // Keep Spotify's button itself untouched so shuffle/repeat still work normally.
+    // Keep Spotify's original control and its tap target intact.
     glyph.tintColor = appleMusicControlSelected(button) ? (SGRAccentColor() ?: SGRPrimary()) : SGRSecondary();
     keepOnTop(glyph, button);
 }
