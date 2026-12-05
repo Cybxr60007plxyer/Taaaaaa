@@ -165,40 +165,6 @@ static NSString *const kSGPrefMinBitDepth = @"spotifyglass.lossless.minBitDepth"
     return self.preferFLAC ? @"FLAC" : @"ALAC";
 }
 
-- (NSArray<NSDictionary<NSString *, id> *> *)searchCandidatesForQuery:(NSString *)query {
-    NSString *trimmed = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    SPTPlayerState *state = SGPlayerState();
-    NSString *playingTitle = state.track.trackTitle ?: @"";
-    NSString *playingArtist = state.track.artistName ?: @"";
-    double playingDuration = state.duration;
-
-    NSString *baseTitle = trimmed.length > 0 ? trimmed : (playingTitle.length > 0 ? playingTitle : @"Current Track");
-    NSString *baseArtist = playingArtist.length > 0 ? playingArtist : @"Soulseek Match";
-    NSString *primaryFmt = self.preferFLAC ? @"FLAC" : @"ALAC";
-    NSString *secondaryFmt = self.preferFLAC ? @"ALAC" : @"FLAC";
-
-    return @[
-        @{
-            @"title": baseTitle,
-            @"artist": baseArtist,
-            @"duration": @(playingDuration),
-            @"format": primaryFmt,
-            @"specs": (self.minimumBitDepth == 24) ? @"24-bit / 96kHz" : @"16-bit / 44.1kHz",
-            @"peer": @"slsk_lossless_node_01",
-            @"speed": @"1.8 MB/s"
-        },
-        @{
-            @"title": baseTitle,
-            @"artist": baseArtist,
-            @"duration": @(playingDuration),
-            @"format": secondaryFmt,
-            @"specs": @"16-bit / 44.1kHz",
-            @"peer": @"slsk_archive_peer",
-            @"speed": @"920 KB/s"
-        }
-    ];
-}
-
 - (void)startDownloadForTitle:(NSString *)title
                        artist:(NSString *)artist
                         album:(NSString *)album

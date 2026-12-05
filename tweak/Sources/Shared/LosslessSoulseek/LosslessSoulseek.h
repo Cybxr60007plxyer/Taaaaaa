@@ -40,7 +40,6 @@ typedef NS_ENUM(NSInteger, SGLosslessSoulseekTab) {
 - (NSString *)menuSummaryText;
 - (NSString *)losslessDirectoryPath;
 - (void)refreshLocalLosslessFiles;
-- (NSArray<NSDictionary<NSString *, id> *> *)searchCandidatesForQuery:(NSString *)query;
 - (void)startDownloadForTitle:(NSString *)title
                        artist:(NSString *)artist
                         album:(NSString *)album
