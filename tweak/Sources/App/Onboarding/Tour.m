@@ -348,12 +348,24 @@ static UIButton *glassButton(NSString *title) {
 }
 
 - (void)finish {
+    BOOL restartRequired = self.needsRestart;
     SGSetEnabled(SGKeyOnboardingSeen, YES);
     SGSetRedesignedUI(_redesigned.selected);
-    if (self.needsRestart) {
-        SGRestartSpotify();
+
+    if (restartRequired) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Your look is saved"
+            message:@"Spotify needs to restart before the new appearance can take effect. You can restart now or keep using Spotify and restart later."
+            preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"Later" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+            [self dismissViewControllerAnimated:YES completion:^{ SGShowSigningFixIfPending(); }];
+        }]];
+        [alert addAction:[UIAlertAction actionWithTitle:@"Restart now" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            SGRestartSpotify();
+        }]];
+        [self presentViewController:alert animated:YES completion:nil];
         return;
     }
+
     [self dismissViewControllerAnimated:YES completion:^{ SGShowSigningFixIfPending(); }];
 }
 
