@@ -246,9 +246,27 @@ static void appleMusicFavoriteStar(UIView *host) {
         }
     });
 
-    // Preserve Spotify's Add to Library tap target; replace only its visible glyph.
-    SGRGlyphView *star = glyphFor(button, @"star", 23.0);
+    // Preserve Spotify's Add to Library tap target; show saved state as a filled star.
+    BOOL added = NO;
+    SGRReadAddTo(button, &added);
+    SGRGlyphView *star = glyphFor(button, added ? @"star.fill" : @"star", 23.0);
+    [star setSymbol:added ? @"star.fill" : @"star" animated:NO force:NO];
+    star.tintColor = SGRPrimary();
     keepOnTop(star, button);
+}
+
+static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void *key, NSString *symbol) {
+    if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
+    UIView *button = SGRFindByIdentifier(host, identifier, key);
+    if (!button) return;
+    static Class icon;
+    if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
+    SGForEachView(button, ^(UIView *view) {
+        if (view != button && icon && [view isKindOfClass:icon]) SGRPlayerVanish(view);
+    });
+    SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
+    glyph.tintColor = SGRSecondary();
+    keepOnTop(glyph, button);
 }
 
 %hook _TtC20NowPlaying_ModesImpl23InformationElementsUnit
@@ -270,6 +288,8 @@ static void appleMusicFavoriteStar(UIView *host) {
     sg_controlsHost = host;
     skipGlyph(host, @"SPTNowPlayingPreviousTrackButton", &kPreviousKey, @"backward.fill");
     skipGlyph(host, @"SPTNowPlayingNextTrackButton", &kNextKey, @"forward.fill");
+    appleMusicToggleGlyph(host, @"Components.UI.ShuffleButton", &kPreviousKey, @"shuffle");
+    appleMusicToggleGlyph(host, @"Nowplaying-RepeatButton", &kNextKey, @"repeat");
     playGlyph(host);
 }
 %end
