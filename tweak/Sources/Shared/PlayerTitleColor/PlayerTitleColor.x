@@ -95,10 +95,14 @@ static void sgApplyPlayerTitleColor(UILabel *label) {
     %init;
     [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerTitleColorDidChangeNotification
         object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-            for (UIWindow *window in UIApplication.sharedApplication.windows) {
-                SGForEachView(window, ^(UIView *view) {
-                    if ([view isKindOfClass:UILabel.class]) sgApplyPlayerTitleColor((UILabel *)view);
-                });
+            for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+                if (![scene isKindOfClass:UIWindowScene.class]) continue;
+                UIWindowScene *windowScene = (UIWindowScene *)scene;
+                for (UIWindow *window in windowScene.windows) {
+                    SGForEachView(window, ^(UIView *view) {
+                        if ([view isKindOfClass:UILabel.class]) sgApplyPlayerTitleColor((UILabel *)view);
+                    });
+                }
             }
         }];
 }
