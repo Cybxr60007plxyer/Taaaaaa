@@ -297,37 +297,36 @@ static void suppressToggleVisuals(UIView *root, SGRGlyphView *glyph) {
     }
 }
 
-static char kToggleHostObserverKey;
+static char kToggleLayoutKey;
 
 static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void *key, NSString *symbol) {
     if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
-
-    // The identified Spotify control can be a Swift class that SGRObserveLayout
-    // deliberately will not subclass. Observe this player host instead, without
-    // borrowing an ancestor that may already have another feature's layout observer.
-    if (![objc_getAssociatedObject(host, &kToggleHostObserverKey) boolValue]) {
-        objc_setAssociatedObject(host, &kToggleHostObserverKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        __weak UIView *weakHost = host;
-        if (!SGRObserveLayout(host, ^(UIView *laidOut) {
-            UIView *currentHost = weakHost;
-            if (!currentHost) return;
-            appleMusicToggleGlyph(currentHost, @"Components.UI.ShuffleButton", &kShuffleKey, @"shuffle");
-            appleMusicToggleGlyph(currentHost, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
-        })) {
-            SGLog(@"apple music controls: player host layout cannot be observed; controller layout callbacks will continue refreshing toggle artwork");
-        }
-    }
-
     UIView *button = SGRFindByIdentifier(host, identifier, key);
     if (!button) return;
 
     SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
+    objc_setAssociatedObject(button, &kToggleLayoutKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     suppressToggleVisuals(button, glyph);
+
+    // Shuffle and repeat are Spotify Encore UIButtons. Their artwork can be a
+    // Swift view, so re-suppress it after the actual button finishes each layout.
+    if (![button isKindOfClass:UIButton.class]) {
+        SGLog(@"apple music controls: %@ is not a UIButton; artwork will be refreshed by player layout", identifier);
+    }
 
     // Keep Spotify's original control and its tap target intact.
     glyph.tintColor = appleMusicControlSelected(button) ? (SGRAccentColor() ?: SGRPrimary()) : SGRSecondary();
     keepOnTop(glyph, button);
 }
+
+%hook UIButton
+- (void)layoutSubviews {
+    %orig;
+    if (![objc_getAssociatedObject(self, &kToggleLayoutKey) boolValue]) return;
+    SGRGlyphView *glyph = objc_getAssociatedObject(self, &kGlyphKey);
+    suppressToggleVisuals((UIView *)self, glyph);
+}
+%end
 
 static UIView *appleMusicArrangedView(UIView *view, UIView *host) {
     for (UIView *v = view; v && v != host; v = v.superview) {
