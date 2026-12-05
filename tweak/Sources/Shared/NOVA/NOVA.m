@@ -238,6 +238,7 @@ static UIViewController *SGNOVATopController(void) {
 @end
 
 static void SGNOVAPresentChatWithDraft(NSString *draft);
+static void SGNOVAPresentPlaylistComposer(UIViewController *presenter);
 
 @interface SGNOVABubbleView : UIControl
 @end
