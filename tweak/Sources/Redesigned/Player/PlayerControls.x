@@ -273,26 +273,31 @@ static void appleMusicFavoriteStar(UIView *host) {
     if (host.subviews.lastObject != star) [host bringSubviewToFront:star];
 }
 
-static char kToggleLayoutKey;
-
-static void suppressToggleArtwork(UIView *button, SGRGlyphView *glyph) {
-    static Class icon, lottie;
-    if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
-    if (!lottie) lottie = NSClassFromString(@"Lottie.LottieAnimationView");
-
-    SGForEachView(button, ^(UIView *view) {
-        if (view == button || view == glyph) return;
-        BOOL nativeGlyph = [view isKindOfClass:UIImageView.class] ||
-                           (icon && [view isKindOfClass:icon]);
-        BOOL nativeAnimation = (lottie && [view isKindOfClass:lottie]) ||
-                               [NSStringFromClass(view.class) containsString:@"LottieAnimationView"];
-        if (!nativeGlyph && !nativeAnimation) return;
-
-        // Unlike setting hidden/alpha once, SGRSuppress keeps Spotify from
-        // fading its original glyph back in during a later animation pass.
-        SGRSuppress(view);
-    });
+static BOOL hasInteractiveToggleDescendant(UIView *view) {
+    if ([view isKindOfClass:UIControl.class] || view.gestureRecognizers.count > 0) return YES;
+    for (UIView *child in view.subviews) {
+        if (hasInteractiveToggleDescendant(child)) return YES;
+    }
+    return NO;
 }
+
+static void suppressToggleVisuals(UIView *root, SGRGlyphView *glyph) {
+    for (UIView *child in root.subviews.copy) {
+        if (child == glyph || [child isKindOfClass:SGRGlyphView.class]) continue;
+
+        // Preserve Spotify's real tap targets and gesture-bearing wrappers.
+        // Hide every other visual subtree, including custom-drawn Swift views
+        // that are not UIImageView, EncoreIconView, or Lottie instances.
+        if ([child isKindOfClass:UIControl.class] || child.gestureRecognizers.count > 0 ||
+            hasInteractiveToggleDescendant(child)) {
+            suppressToggleVisuals(child, glyph);
+        } else {
+            SGRSuppress(child);
+        }
+    }
+}
+
+static char kToggleObserverKey;
 
 static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void *key, NSString *symbol) {
     if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host) return;
@@ -300,24 +305,28 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
     if (!button) return;
 
     SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
+    suppressToggleVisuals(button, glyph);
 
-    // The UIButton layout hook below re-suppresses any artwork Spotify recreates.
-    objc_setAssociatedObject(button, &kToggleLayoutKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    suppressToggleArtwork(button, glyph);
+    // Observe the actual identified wrapper, which may be a Swift UIView rather
+    // than UIButton. SGRSuppress also keeps each suppressed visual hidden if
+    // Spotify tries to restore it between layout passes.
+    if (![objc_getAssociatedObject(button, &kToggleObserverKey) boolValue]) {
+        objc_setAssociatedObject(button, &kToggleObserverKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        __weak UIView *weakButton = button;
+        __weak SGRGlyphView *weakGlyph = glyph;
+        if (!SGRObserveLayout(button, ^(UIView *laidOut) {
+            UIView *currentButton = weakButton;
+            SGRGlyphView *currentGlyph = weakGlyph;
+            if (currentButton && currentGlyph) suppressToggleVisuals(currentButton, currentGlyph);
+        })) {
+            SGLog(@"apple music controls: %@ wrapper layout cannot be observed; persistent visual suppression is active", identifier);
+        }
+    }
 
     // Keep Spotify's button itself untouched so shuffle/repeat still work normally.
     glyph.tintColor = appleMusicControlSelected(button) ? (SGRAccentColor() ?: SGRPrimary()) : SGRSecondary();
     keepOnTop(glyph, button);
 }
-
-%hook UIButton
-- (void)layoutSubviews {
-    %orig;
-    if (![objc_getAssociatedObject(self, &kToggleLayoutKey) boolValue]) return;
-    SGRGlyphView *glyph = objc_getAssociatedObject(self, &kGlyphKey);
-    suppressToggleArtwork((UIView *)self, glyph);
-}
-%end
 
 static UIView *appleMusicArrangedView(UIView *view, UIView *host) {
     for (UIView *v = view; v && v != host; v = v.superview) {
