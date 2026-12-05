@@ -623,7 +623,7 @@ static void sgr_presentFortniteEventPage(void) {
         shard.strokeColor = [UIColor colorWithWhite:1 alpha:0.30].CGColor;
         shard.lineWidth = 0.55;
         shard.opacity = 0.0;
-        [host.layer insertSublayer:shard atIndex:0];
+        [host.layer addSublayer:shard];
 
         CATransform3D a = CATransform3DIdentity;
         a.m34 = -1.0 / 420.0;
@@ -674,7 +674,7 @@ static void sgr_presentFortniteEventPage(void) {
         tear.backgroundColor = (i % 2 == 0
             ? [UIColor colorWithRed:0.10 green:0.86 blue:1 alpha:0.68].CGColor
             : [UIColor colorWithRed:1 green:0.12 blue:0.42 alpha:0.62].CGColor);
-        [host.layer insertSublayer:tear atIndex:0];
+        [host.layer addSublayer:tear];
         CAKeyframeAnimation *tearMove = [CAKeyframeAnimation animationWithKeyPath:@"position.x"];
         tearMove.values = @[@(-width), @(CGRectGetWidth(host.bounds) * 0.40), @(-width * 0.2), @(CGRectGetWidth(host.bounds) + width)];
         tearMove.keyTimes = @[@0.0, @0.12, @0.18, @0.30];
@@ -710,7 +710,7 @@ static void sgr_presentFortniteEventPage(void) {
     grid.fillColor = UIColor.clearColor.CGColor;
     grid.strokeColor = [UIColor colorWithRed:0.22 green:0.72 blue:1 alpha:0.12].CGColor;
     grid.lineWidth = 0.65;
-    [host.layer insertSublayer:grid atIndex:0];
+    [host.layer addSublayer:grid];
 
     CABasicAnimation *gridPulse = [CABasicAnimation animationWithKeyPath:@"opacity"];
     gridPulse.fromValue = @0.18;
