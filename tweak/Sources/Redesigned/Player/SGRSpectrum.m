@@ -123,19 +123,19 @@ void SGRSpectrumFeedAudioBufferList(const AudioBufferList *data, uint32_t frames
         if (format->mBytesPerFrame != sizeof(float) || data->mNumberBuffers < channels) return;
         const AudioBuffer *a = &data->mBuffers[0];
         if (!a->mData || a->mNumberChannels != 1) return;
-        available = MIN(available, a->mDataByteSize / sizeof(float));
+        available = available < a->mDataByteSize / sizeof(float) ? available : a->mDataByteSize / sizeof(float);
         left = (const float *)a->mData;
         if (channels == 2) {
             const AudioBuffer *b = &data->mBuffers[1];
             if (!b->mData || b->mNumberChannels != 1) return;
-            available = MIN(available, b->mDataByteSize / sizeof(float));
+            available = available < b->mDataByteSize / sizeof(float) ? available : b->mDataByteSize / sizeof(float);
             right = (const float *)b->mData;
         }
     } else {
         if (data->mNumberBuffers != 1 || format->mBytesPerFrame != channels * sizeof(float)) return;
         const AudioBuffer *a = &data->mBuffers[0];
         if (!a->mData || a->mNumberChannels != channels) return;
-        available = MIN(available, a->mDataByteSize / format->mBytesPerFrame);
+        available = available < a->mDataByteSize / format->mBytesPerFrame ? available : a->mDataByteSize / format->mBytesPerFrame;
         left = (const float *)a->mData;
         if (channels == 2) right = left + 1;
     }
@@ -144,7 +144,7 @@ void SGRSpectrumFeedAudioBufferList(const AudioBufferList *data, uint32_t frames
     enum { kChunk = 2048 };
     float mono[kChunk];
     for (UInt32 offset = 0; offset < available;) {
-        UInt32 count = MIN(kChunk, available - offset);
+        UInt32 count = (available - offset) < kChunk ? (available - offset) : kChunk;
         if (nonInterleaved) {
             if (right) {
                 for (UInt32 i = 0; i < count; i++)
