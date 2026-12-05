@@ -39,7 +39,8 @@ static void SGNOVASetStatus(NSString *status, double progress) {
 static BOOL SGNOVAModelFileIsValid(NSString *path) {
     NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
     if ([attributes fileSize] < 600ULL * 1024ULL * 1024ULL) return NO;
-    NSFileHandle *handle = [NSFileHandle fileForReadingAtPath:path];
+    NSError *readError = nil;
+    NSFileHandle *handle = [[NSFileHandle alloc] initForReadingFromURL:[NSURL fileURLWithPath:path] error:&readError];
     if (!handle) return NO;
     NSData *magic = [handle readDataOfLength:4];
     [handle closeFile];
