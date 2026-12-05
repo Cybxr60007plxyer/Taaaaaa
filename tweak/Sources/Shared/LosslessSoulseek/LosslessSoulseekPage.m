@@ -127,6 +127,7 @@
     if (!self.statusTimer) {
         __weak typeof(self) weakSelf = self;
         self.statusTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *timer) {
+            (void)timer;
             [weakSelf sgr_refreshHeroCard];
         }];
     }
