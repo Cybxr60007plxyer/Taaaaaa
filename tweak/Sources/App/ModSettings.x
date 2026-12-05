@@ -685,7 +685,7 @@ static UIViewController *modSettingsPage(void) {
     };
     flashlightSync.refreshOn = SGFlashlightSyncDidChangeNotification;
 
-    SGModRow *losslessSoulseek = coloredPageRow(@"Lossless & Soulseek", @"waveform.path.ecg", indigo, ^UIViewController *{ return SGLosslessSoulseekPage(); });
+    SGModRow *losslessSoulseek = coloredPageRow(@"Lossless Audio", @"waveform.path.ecg", indigo, ^UIViewController *{ return SGLosslessSoulseekPage(); });
     losslessSoulseek.value = ^NSString *{ return [[SGLosslessSoulseekManager sharedManager] menuSummaryText]; };
     losslessSoulseek.refreshOn = SGLosslessSoulseekDidUpdateNotification;
 
