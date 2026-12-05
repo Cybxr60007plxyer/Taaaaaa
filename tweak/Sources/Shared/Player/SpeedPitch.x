@@ -393,7 +393,7 @@ void SGSetPlayerPitchFollowsSpeed(BOOL follows) {
 %ctor {
     storeFloat(&sg_speedBits, 1);
     storeFloat(&sg_gainBits, 1);
-    sg_follows = SGFlag(SGKeyPitchFollowsSpeed, NO);
+    sg_follows = SGFlag(SGKeyPitchFollowsSpeed, YES);
     static const SGAudioProcessor processor = {prepareOutput, rendered};
     SGAudioPipelineRegister(SGAudioStageSpeedPitch, &processor);
     SGAudioPipelineSetPullProcessor(processPull);
