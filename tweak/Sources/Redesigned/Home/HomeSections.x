@@ -100,7 +100,7 @@ static BOOL isLatestReleasesSection(UIView *content) {
         if ([view isKindOfClass:UILabel.class]) text = ((UILabel *)view).text;
         if (!text.length) text = view.accessibilityLabel;
         if ([text isKindOfClass:NSString.class] &&
-            [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].caseInsensitiveCompare(@"Latest releases") == NSOrderedSame) {
+            [[text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] caseInsensitiveCompare:@"Latest releases"] == NSOrderedSame) {
             found = YES;
         }
     });
