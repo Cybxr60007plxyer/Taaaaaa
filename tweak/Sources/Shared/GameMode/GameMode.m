@@ -16,6 +16,7 @@ NSString *SGGameModeSummary(void) {
 UIViewController *SGGameModeSettingsPage(void) {
     SGModRow *enabled = SGOptionRow(@"Game Mode", @"Allow Spotify audio to mix with other apps when iOS permits it", SGKeyGameMode);
     enabled.changed = ^(BOOL on) {
+        SGGameModeSettingsChanged();
         [[NSNotificationCenter defaultCenter] postNotificationName:SGGameModeDidChangeNotification object:nil];
     };
     SGModRow *status = SGStatRow(@"Audio policy", ^NSString *{
