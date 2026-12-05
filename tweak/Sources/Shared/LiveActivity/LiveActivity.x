@@ -145,8 +145,10 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
     BOOL paused = state.isPaused;
     NSTimeInterval every = paused ? kPausedTick : kTick;
     if (sg_timer && sg_tickEvery != every) startTimer(every);
+    // Keep lyric state populated even when the Live Activity itself is showing the queue or controls;
+    // the companion home-screen widget reads the same published state.
     NSString *line = @"", *next = @"";
-    if (view == SGLiveActivityLyrics) line = lyricsLine(trackID, &next);
+    line = lyricsLine(trackID, &next);
 
     NSMutableArray<NSString *> *titles = [NSMutableArray array], *artists = [NSMutableArray array], *uris = [NSMutableArray array];
     if (view != SGLiveActivityLyrics) {
