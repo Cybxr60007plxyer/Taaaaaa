@@ -476,8 +476,8 @@ static UIView *layoutIn(UIView *root) {
 %hook _TtC35ListUXPlatform_FreeTierPlaylistImpl32FTPTouchCancellingCollectionView
 - (void)setContentOffset:(CGPoint)offset {
     %orig;
-    UIViewController *headerVC = SGRPlaylistHeaderOf((UIView *)self);
-    UIView *layout = layoutIn(headerVC.viewIfLoaded);
+    UIView *page = SGRPlaylistPageOf((UIView *)self);
+    UIView *layout = layoutIn(page);
     if (layout) applyHeader(layout);
 }
 %end
