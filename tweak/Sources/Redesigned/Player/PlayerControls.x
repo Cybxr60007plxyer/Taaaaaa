@@ -251,6 +251,16 @@ static void appleMusicFavoriteStar(UIView *host) {
     keepOnTop(star, button);
 }
 
+%hook _TtC20NowPlaying_ModesImpl23InformationElementsUnit
+- (void)viewDidLayoutSubviews {
+    %orig;
+    UIView *host = ((UIViewController *)self).viewIfLoaded;
+    if (!host) return;
+    [SGRowIn(host) layoutIfNeeded];
+    appleMusicFavoriteStar(host);
+}
+%end
+
 %hook _TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit
 - (void)viewDidLayoutSubviews {
     %orig;
@@ -261,7 +271,6 @@ static void appleMusicFavoriteStar(UIView *host) {
     skipGlyph(host, @"SPTNowPlayingPreviousTrackButton", &kPreviousKey, @"backward.fill");
     skipGlyph(host, @"SPTNowPlayingNextTrackButton", &kNextKey, @"forward.fill");
     playGlyph(host);
-    appleMusicFavoriteStar(host);
 }
 %end
 
@@ -532,7 +541,7 @@ static const CGFloat kSeekTrackRest = 7, kSeekTrackHeld = 18;
     sg_controlsWatcher = [SGRPlayerControlsWatcher new];
     SGAddPlayerStateObserver(sg_controlsWatcher);
     SGRequireClasses(@[
-        @"_TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit",
+        @"_TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit",\r\n        @"_TtC20NowPlaying_ModesImpl23InformationElementsUnit",
         @"_TtC20NowPlaying_ModesImpl19DurationElementUnit",
         @"_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView",
         @"SPTEncoreIconView",
