@@ -10,6 +10,7 @@
 #import "Shared/Player/NowPlayingExtras.h"
 #import "Shared/Player/PlayerEvents.h"
 #import "Shared/Player/PlayerState.h"
+#import "Shared/PlayerTitleColor/PlayerTitleColor.h"
 #import "NowPlayingBar.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -342,6 +343,14 @@ static void sg_setLabelTextClean(UILabel *label, NSString *value) {
     }
 }
 
+
+static UIColor *sg_nowPlayingTitleColor(void) {
+    NSInteger rgb = SGInt(SGKeyPlayerTitleColor, 0xFFFFFF);
+    return [UIColor colorWithRed:((rgb >> 16) & 255) / 255.0
+                           green:((rgb >> 8) & 255) / 255.0
+                            blue:(rgb & 255) / 255.0 alpha:1.0];
+}
+
 static NSString *sg_resolvedTrackTitle(id track) {
     if (!track || track == NSNull.null) return @"";
     NSDictionary *metadata = sg_safeMetadata(track);
@@ -425,6 +434,8 @@ static void restyleCardContent(UIView *card) {
             }
             title.hidden = NO;
             title.alpha = 1.0;
+            // Match the selected title color in the docked mini-player.
+            title.textColor = sg_nowPlayingTitleColor();
         }
     }
     if (customCover) {
@@ -827,6 +838,13 @@ static void styleNowPlayingBar(UIViewController *container) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerTitleColorDidChangeNotification
+                                                        object:nil
+                                                         queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(NSNotification *note) {
+        (void)note;
+        SGRNowPlayingBarRefresh();
+    }];
     %init;
     [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerTransitionNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
         updateMiniProgress();
