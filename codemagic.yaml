@@ -14,14 +14,26 @@ workflows:
       - name: Install Build Tools
         script: |
           brew install make dpkg ldid zip
-      - name: Download Decrypted IPA
+      - name: Download Spotify 9.2.6 IPA
         script: |
-          curl -Lo decrypted.ipa https://files.catbox.moe/qa5eyg.ipa
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 -o decrypted.ipa https://files.catbox.moe/dzvcew.ipa
+          unzip -p decrypted.ipa Payload/Spotify.app/Info.plist > /tmp/spotify-info.plist
+          python3 - <<'PY'
+          import plistlib
+          with open("/tmp/spotify-info.plist", "rb") as f:
+              info = plistlib.load(f)
+          version = info.get("CFBundleShortVersionString")
+          bundle = info.get("CFBundleIdentifier")
+          print(f"Downloaded Spotify {version} ({bundle})")
+          if version != "9.2.6" or bundle != "com.spotify.client":
+              raise SystemExit("Downloaded IPA is not the expected Spotify 9.2.6 build")
+          PY
       - name: Generate Flag Table
         script: |
           set -euo pipefail
           python3 scripts/extract-flags.py decrypted.ipa
-          grep -q '^const SGFlagDef SGFlagTable\[\] = {' tweak/Sources/Shared/Flags/SGFlagList.m
+          grep -q '^const SGFlagDef SGFlagTable\\[\\] = {' tweak/Sources/Shared/Flags/SGFlagList.m
           grep -q '^const NSUInteger SGFlagCount =' tweak/Sources/Shared/Flags/SGFlagList.m
       - name: Build NOVA llama.cpp static engine
         script: |
