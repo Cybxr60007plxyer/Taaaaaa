@@ -291,7 +291,7 @@ static void SGNOVAPresentChatWithDraft(NSString *draft);
 }
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     if (_moved) {
-        [NSUserDefaults.standardUserDefaults setObject:[NSValue valueWithCGPoint:self.frame.origin] forKey:SGNOVAFloatingPositionKey];
+        [NSUserDefaults.standardUserDefaults setObject:NSStringFromCGPoint(self.frame.origin) forKey:SGNOVAFloatingPositionKey];
     } else {
         SGNOVAPresentChatWithDraft(nil);
     }
@@ -319,8 +319,8 @@ static void SGNOVAInstallFloatingBubble(void) {
     SGNOVABubbleWindow = window;
     SGNOVABubble = [[SGNOVABubbleView alloc] initWithFrame:CGRectMake(window.bounds.size.width - 76, window.safeAreaInsets.top + 150, 58, 58)];
     NSValue *saved = [NSUserDefaults.standardUserDefaults objectForKey:SGNOVAFloatingPositionKey];
-    if ([saved isKindOfClass:NSValue.class]) {
-        CGPoint point = saved.CGPointValue;
+    if ([saved isKindOfClass:NSString.class]) {
+        CGPoint point = CGPointFromString(saved);
         CGRect frame = SGNOVABubble.frame;
         frame.origin = point;
         SGNOVABubble.frame = frame;
@@ -760,17 +760,20 @@ static void SGNOVAPresentPlaylistComposer(UIViewController *presenter) {
         UIAlertController *working = [UIAlertController alertControllerWithTitle:@"NOVA is building your playlist" message:@"Picking songs and matching them in Spotify..." preferredStyle:UIAlertControllerStyleAlert];
         [presenter presentViewController:working animated:YES completion:nil];
         SGNOVACreatePlaylistForMood(name, mood, ^(NSString *link, NSString *error) {
-            [working dismissViewControllerAnimated:YES completion:^{
-                NSString *message = error ?: [NSString stringWithFormat:@"Your playlist is saved in Spotify.\n\n%@", link];
-                UIAlertController *result = [UIAlertController alertControllerWithTitle:error ? @"Could not create playlist" : @"Playlist created" message:message preferredStyle:UIAlertControllerStyleAlert];
-                [result addAction:[UIAlertAction actionWithTitle:@"Done" style:UIAlertActionStyleCancel handler:nil]];
-                if (link.length) [result addAction:[UIAlertAction actionWithTitle:@"Open in Spotify" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-                    NSURL *url = [NSURL URLWithString:[link stringByReplacingOccurrencesOfString:@"https://open.spotify.com/playlist/" withString:@"spotify:playlist:"]];
-                    if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
-                }]];
-                [presenter presentViewController:result animated:YES completion:nil];
-            }];
-            SGNOVASetStatus(error ?: @"Playlist saved to Spotify", error ? 0.0 : 1.0);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [working dismissViewControllerAnimated:YES completion:^{
+                    NSString *message = error ?: [NSString stringWithFormat:@"Your playlist is saved in Spotify.\n\n%@", link];
+                    UIAlertController *result = [UIAlertController alertControllerWithTitle:error ? @"Could not create playlist" : @"Playlist created" message:message preferredStyle:UIAlertControllerStyleAlert];
+                    [result addAction:[UIAlertAction actionWithTitle:@"Done" style:UIAlertActionStyleCancel handler:nil]];
+                    if (link.length) [result addAction:[UIAlertAction actionWithTitle:@"Open in Spotify" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                        NSURL *url = [NSURL URLWithString:[link stringByReplacingOccurrencesOfString:@"https://open.spotify.com/playlist/" withString:@"spotify:playlist:"]];
+                        if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+                    }]];
+                    UIViewController *host = presenter.viewIfLoaded.window ? presenter : SGNOVATopController();
+                    if (host) [host presentViewController:result animated:YES completion:nil];
+                }];
+                SGNOVASetStatus(error ?: @"Playlist saved to Spotify", error ? 0.0 : 1.0);
+            });
         });
     }]];
     [presenter presentViewController:composer animated:YES completion:nil];
