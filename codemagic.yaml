@@ -60,7 +60,7 @@ workflows:
         script: |
           set -euo pipefail
           mkdir -p vendor
-          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git vendor/llama.cpp
+          git clone --depth 1 --recursive https://github.com/ggml-org/llama.cpp.git vendor/llama.cpp
           git -C vendor/llama.cpp rev-parse HEAD
       - name: Build iOS device framework
         script: |
