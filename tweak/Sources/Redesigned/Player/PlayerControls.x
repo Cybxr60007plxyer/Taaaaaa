@@ -269,6 +269,40 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
     keepOnTop(glyph, button);
 }
 
+static UIView *appleMusicArrangedView(UIView *view, UIView *host) {
+    for (UIView *v = view; v && v != host; v = v.superview) {
+        if ([v.superview isKindOfClass:UIStackView.class]) return v;
+    }
+    return nil;
+}
+
+static CGFloat appleMusicUntransformedX(UIView *arranged, UIView *view, UIView *host) {
+    CGPoint local = [view convertPoint:CGPointMake(CGRectGetMidX(view.bounds), CGRectGetMidY(view.bounds)) toView:arranged];
+    CGPoint inRow = CGPointMake(arranged.center.x + local.x - CGRectGetMidX(arranged.bounds), arranged.center.y);
+    return [arranged.superview convertPoint:inRow toView:host].x;
+}
+
+static void appleMusicArrangeControl(UIView *host, NSString *identifier, const void *key, CGFloat fraction) {
+    if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic || !host.bounds.size.width) return;
+    UIView *button = SGRFindByIdentifier(host, identifier, key);
+    UIView *arranged = appleMusicArrangedView(button, host);
+    if (!button || !arranged || !arranged.superview) return;
+    CGFloat from = appleMusicUntransformedX(arranged, button, host);
+    CGFloat target = round(host.bounds.size.width * fraction);
+    CGAffineTransform transform = CGAffineTransformMakeTranslation(target - from, 0);
+    if (!CGAffineTransformEqualToTransform(arranged.transform, transform)) arranged.transform = transform;
+}
+
+static void appleMusicArrangeControls(UIView *host) {
+    if (SGAppearanceModeStored() != SGAppearanceModeAppleMusic) return;
+    // Five evenly spaced controls: shuffle, previous, play, next, repeat.
+    appleMusicArrangeControl(host, @"Components.UI.ShuffleButton", &kShuffleKey, 0.10);
+    appleMusicArrangeControl(host, @"SPTNowPlayingPreviousTrackButton", &kPreviousKey, 0.30);
+    appleMusicArrangeControl(host, @"SPTNowPlayingPlayButton", &kPlayKey, 0.50);
+    appleMusicArrangeControl(host, @"SPTNowPlayingNextTrackButton", &kNextKey, 0.70);
+    appleMusicArrangeControl(host, @"Nowplaying-RepeatButton", &kRepeatKey, 0.90);
+}
+
 %hook _TtC20NowPlaying_ModesImpl23InformationElementsUnit
 - (void)viewDidLayoutSubviews {
     %orig;
@@ -291,6 +325,7 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
     appleMusicToggleGlyph(host, @"Components.UI.ShuffleButton", &kShuffleKey, @"shuffle");
     appleMusicToggleGlyph(host, @"Nowplaying-RepeatButton", &kRepeatKey, @"repeat");
     playGlyph(host);
+    appleMusicArrangeControls(host);
 }
 %end
 
