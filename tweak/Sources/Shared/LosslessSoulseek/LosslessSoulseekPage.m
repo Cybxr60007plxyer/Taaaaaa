@@ -445,8 +445,8 @@
                 [sw addTarget:self action:@selector(togglePreferALAC:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = sw;
             } else if (indexPath.row == 3) {
-                cell.textLabel.text = @"Link downloaded files to tracks";
-                cell.detailTextLabel.text = mgr.autoSwapWhenDownloaded ? @"Matching files are linked for automatic replacement" : @"Files stay in the local library only";
+                cell.textLabel.text = @"Automatic local replacement";
+                cell.detailTextLabel.text = mgr.autoSwapWhenDownloaded ? @"Matching FLAC / ALAC files replace Spotify audio" : @"Off · downloaded files stay in your library";
                 UISwitch *sw = [UISwitch new];
                 sw.on = mgr.autoSwapWhenDownloaded;
                 [sw addTarget:self action:@selector(toggleAutoSwap:) forControlEvents:UIControlEventValueChanged];
