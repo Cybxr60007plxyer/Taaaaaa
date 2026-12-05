@@ -69,9 +69,26 @@ workflows:
           chmod +x build-xcframework.sh
           ./build-xcframework.sh ios-device
           test -d build-apple/llama.xcframework
-          test -f build-ios-device/temp/combined.a
+          test -d build-ios-device/framework/llama.framework/Headers
           mkdir -p "$CM_BUILD_DIR/out/NOVA_llama_static/include"
-          cp build-ios-device/temp/combined.a "$CM_BUILD_DIR/out/NOVA_llama_static/libnova.a"
+          libs=(
+            build-ios-device/src/Release-iphoneos/libllama.a
+            build-ios-device/ggml/src/Release-iphoneos/libggml.a
+            build-ios-device/ggml/src/Release-iphoneos/libggml-base.a
+            build-ios-device/ggml/src/Release-iphoneos/libggml-cpu.a
+            build-ios-device/ggml/src/ggml-metal/Release-iphoneos/libggml-metal.a
+            build-ios-device/ggml/src/ggml-blas/Release-iphoneos/libggml-blas.a
+            build-ios-device/tools/mtmd/Release-iphoneos/libmtmd.a
+            build-ios-device/vendor/hash/Release-iphoneos/libvendor-hash.a
+          )
+          existing=()
+          for lib in "${libs[@]}"; do
+            if [ -f "$lib" ]; then
+              existing+=("$lib")
+            fi
+          done
+          test "${#existing[@]}" -ge 5
+          xcrun libtool -static -o "$CM_BUILD_DIR/out/NOVA_llama_static/libnova.a" "${existing[@]}"
           cp -R build-ios-device/framework/llama.framework/Headers/. "$CM_BUILD_DIR/out/NOVA_llama_static/include/"
           ditto -c -k --sequesterRsrc --keepParent "$CM_BUILD_DIR/out/NOVA_llama_static" "$CM_BUILD_DIR/out/NOVA_llama_static_ios.zip"
           ditto -c -k --sequesterRsrc --keepParent build-apple/llama.xcframework "$CM_BUILD_DIR/out/NOVA_llama_ios.zip"
