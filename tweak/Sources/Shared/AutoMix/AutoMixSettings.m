@@ -83,7 +83,7 @@ UIViewController *SGAutoMixSettingsPage(void) {
         [top presentViewController:alert animated:YES completion:nil];
     });
     return [[SGModPage alloc] initWithTitle:@"AutoMix"
-                                      intro:@"Restart Spotify after enabling AutoMix, then start playback from a playlist or album. Start playback again after changing the context options."
+                                      intro:@"AutoMix changes Spotify transition settings. Smart Shuffle filters repeated and recently played tracks independently. Restart Spotify after enabling either feature, then start playback again after changing context options."
                                    sections:@[
         SGSection(nil, @[enabled, style, length]),
         SGNotedSection(@"Apply to", @[
