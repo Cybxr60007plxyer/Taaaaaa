@@ -73,12 +73,15 @@ static void advanceNewReleases(UIWindow *window) {
         return;
     }
 
-    UIControl *following = findControl(window, @"Following", YES);
+    // Following belongs to the Home filter strip. Searching the whole window can
+    // accidentally hit an unrelated control and leave the user on an empty page.
+    UIControl *following = pillScroll ? findControl(pillScroll, @"Following", YES) : nil;
     if (!following) return;
-    sg_newReleasesPhase = 0;
-    [[NSNotificationCenter defaultCenter] postNotificationName:SGHomeRevealFilterPillsNotification object:@NO];
+
     SGLog(@"new releases: selecting Music Following feed");
     [following sendActionsForControlEvents:UIControlEventTouchUpInside];
+    sg_newReleasesPhase = 0;
+    [[NSNotificationCenter defaultCenter] postNotificationName:SGHomeRevealFilterPillsNotification object:@NO];
 }
 
 void SGOpenNewReleasesTab(void) {
