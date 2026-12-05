@@ -1183,9 +1183,8 @@ void SLSearchSoulseek(NSString *query, void (^completion)(NSArray<NSDictionary *
         }
         NSArray<SLResult *> *found = [session searchFor:query waiting:14 enough:50];
         [session close];
-        NSArray<SLResult *> *ranked = slCandidates(found, query, [NSSet set], [NSSet set], 0);
         NSMutableArray<NSDictionary *> *results = [NSMutableArray array];
-        for (SLResult *result in ranked) {
+        for (SLResult *result in found) {
             if (![result.format isEqualToString:@"flac"] && ![result.format isEqualToString:@"m4a"] && ![result.format isEqualToString:@"alac"]) continue;
             if (!slFormatAllowed(result)) continue;
             NSString *source = result.path.lastPathComponent ?: result.title ?: query;
