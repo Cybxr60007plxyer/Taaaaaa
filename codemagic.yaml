@@ -44,3 +44,32 @@ workflows:
     artifacts:
       - "out/Taurus_ipa.zip"
       - "tweak/packages/*.deb"
+
+  build-nova-engine:
+    name: Build NOVA llama.cpp iOS Engine
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: 26.5
+    scripts:
+      - name: Install CMake
+        script: |
+          set -euo pipefail
+          brew install cmake
+      - name: Download llama.cpp
+        script: |
+          set -euo pipefail
+          mkdir -p vendor
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git vendor/llama.cpp
+          git -C vendor/llama.cpp rev-parse HEAD
+      - name: Build iOS device framework
+        script: |
+          set -euo pipefail
+          cd vendor/llama.cpp
+          chmod +x build-xcframework.sh
+          ./build-xcframework.sh ios-device
+          test -d build-apple/llama.xcframework
+          mkdir -p "$CM_BUILD_DIR/out"
+          ditto -c -k --sequesterRsrc --keepParent build-apple/llama.xcframework "$CM_BUILD_DIR/out/NOVA_llama_ios.zip"
+    artifacts:
+      - "out/NOVA_llama_ios.zip"
