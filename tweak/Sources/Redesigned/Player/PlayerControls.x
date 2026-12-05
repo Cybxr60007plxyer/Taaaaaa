@@ -249,10 +249,20 @@ static void appleMusicFavoriteStar(UIView *host) {
     // Preserve Spotify's Add to Library tap target; show saved state as a filled star.
     BOOL added = NO;
     SGRReadAddTo(button, &added);
-    SGRGlyphView *star = glyphFor(button, added ? @"star.fill" : @"star", 23.0);
+    SGRGlyphView *star = glyphFor(button, added ? @"star.fill" : @"star", 25.0);
     [star setSymbol:added ? @"star.fill" : @"star" animated:NO force:NO];
     star.tintColor = SGRPrimary();
-    keepOnTop(star, button);
+    // Draw in the information unit rather than inside Spotify's tiny button content view;
+    // this prevents the star from being clipped by the nested icon container.
+    star.bounds = CGRectMake(0, 0, 32, 32);
+    star.contentMode = UIViewContentModeScaleAspectFit;
+    star.clipsToBounds = NO;
+    if (star.superview != host) [host addSubview:star];
+    star.center = [button convertPoint:CGPointMake(CGRectGetMidX(button.bounds), CGRectGetMidY(button.bounds)) toView:host];
+    star.hidden = NO;
+    star.alpha = 1;
+    star.userInteractionEnabled = NO;
+    if (host.subviews.lastObject != star) [host bringSubviewToFront:star];
 }
 
 static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void *key, NSString *symbol) {
@@ -262,7 +272,10 @@ static void appleMusicToggleGlyph(UIView *host, NSString *identifier, const void
     static Class icon;
     if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
     SGForEachView(button, ^(UIView *view) {
-        if (view != button && icon && [view isKindOfClass:icon]) SGRPlayerVanish(view);
+        if (view == button || [view isKindOfClass:SGRGlyphView.class]) return;
+        // Spotify's original glyph can be either an Encore icon or a UIImageView.
+        // Hide both so the replacement never appears alongside the native control.
+        if ([view isKindOfClass:UIImageView.class] || (icon && [view isKindOfClass:icon])) SGRPlayerVanish(view);
     });
     SGRGlyphView *glyph = glyphFor(button, symbol, 20.0);
     glyph.tintColor = SGRSecondary();
