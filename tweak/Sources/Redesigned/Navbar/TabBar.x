@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Core/SGUIMode.h"
 #import "Navbar.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
@@ -194,7 +195,7 @@ static UIImage *glyphOf(UIView *item, BOOL active) {
                 break;
             }
         }
-        if (SGFlag(SGRKeyNavbarAppleIcons, NO)) {
+        if (SGFlag(SGRKeyNavbarAppleIcons, NO) || SGAppearanceModeStored() == SGAppearanceModeAppleMusic) {
             NSString *symbol = appleMusicSymbolForTab(title);
             if (symbol) return customGlyph(symbol, YES);
         }

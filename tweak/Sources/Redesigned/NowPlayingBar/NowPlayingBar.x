@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Core/SGUIMode.h"
 #import "Redesigned/Kit/SGRRepaint.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Kit/SGRBridges.h"
@@ -203,7 +204,7 @@ static CGFloat progressThickness(void) {
     _track = [UIView new];
     _track.backgroundColor = [UIColor colorWithWhite:1 alpha:0.24];
     _fill = [UIView new];
-    _fill.backgroundColor = UIColor.whiteColor;
+    _fill.backgroundColor = SGAppearanceModeStored() == SGAppearanceModeAppleMusic ? [UIColor colorWithRed:0.98 green:0.14 blue:0.24 alpha:1] : UIColor.whiteColor;
     [self addSubview:_track];
     [self addSubview:_fill];
     return self;
@@ -518,10 +519,11 @@ static void togglePlayback(void);
     CGRect bounds = self.bounds;
     CGFloat side = bounds.size.height - 2 * kPillInset;
     _open.frame = bounds;
-    BOOL rounded = SGFlag(SGRKeyNowPlayingRoundedArtwork, NO);
+    BOOL appleMusic = SGAppearanceModeStored() == SGAppearanceModeAppleMusic;
+    BOOL rounded = SGFlag(SGRKeyNowPlayingRoundedArtwork, NO) || appleMusic;
     CGFloat coverX = kPillInset + (rounded ? 2 : 0);
     _cover.frame = CGRectMake(coverX, kPillInset, side, side);
-    _cover.layer.cornerRadius = rounded ? MIN(9, side * 0.22) : side / 2;
+    _cover.layer.cornerRadius = rounded ? (appleMusic ? 7.0 : MIN(9, side * 0.22)) : side / 2;
     _cover.layer.cornerCurve = kCACornerCurveContinuous;
     CGFloat toggleWidth = MIN(kToggleWidth, bounds.size.width / 3);
     _toggle.frame = CGRectMake(bounds.size.width - toggleWidth - 6, 0, toggleWidth, bounds.size.height);
@@ -789,7 +791,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     if (CGRectIsNull(frame)) return;
     frame.size.height = MIN(frame.size.height, 80);
     if (frame.size.height < 30 || frame.size.width < 100) return;
-    CGFloat radius = MIN(kCardRadius, frame.size.height / 2);
+    CGFloat radius = SGAppearanceModeStored() == SGAppearanceModeAppleMusic ? MIN(18, frame.size.height / 2) : MIN(kCardRadius, frame.size.height / 2);
     if (card) {
         roundView(card, radius);
     }

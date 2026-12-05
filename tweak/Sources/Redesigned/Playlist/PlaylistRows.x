@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Core/SGUIMode.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Playlist.h"
 
@@ -47,8 +48,9 @@ static void applyRow(UIView *cell) {
     CGFloat leading = SGRSideMargin + 48 + kHairlineGap;
     UIView *art = identified(row, @"Encore.ImageView", &kArtKey);
     if (art) {
-        if (art.layer.cornerRadius != SGRRadiusThumb) {
-            art.layer.cornerRadius = SGRRadiusThumb;
+        CGFloat artworkRadius = SGAppearanceModeStored() == SGAppearanceModeAppleMusic ? 7.0 : SGRRadiusThumb;
+        if (art.layer.cornerRadius != artworkRadius) {
+            art.layer.cornerRadius = artworkRadius;
             art.layer.cornerCurve = kCACornerCurveContinuous;
             art.clipsToBounds = YES;
         }

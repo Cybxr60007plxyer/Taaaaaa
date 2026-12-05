@@ -1,5 +1,6 @@
 #import <dlfcn.h>
 #import "Core/SGCore.h"
+#import "Core/SGUIMode.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Library.h"
 
@@ -66,16 +67,19 @@ static BOOL isFilterPillSelected(UIView *view) {
 static void styleFilterPillView(UIView *pill) {
     if (!pill || pill.bounds.size.width < 12 || pill.bounds.size.height < 12) return;
     BOOL selected = isFilterPillSelected(pill);
-    UIColor *activeFill = sgrActiveGreenColor();
-    UIColor *inactiveFill = [UIColor colorWithWhite:1.0 alpha:0.12];
+    BOOL appleMusic = SGAppearanceModeStored() == SGAppearanceModeAppleMusic;
+    UIColor *activeFill = appleMusic ? [UIColor colorWithRed:0.98 green:0.14 blue:0.24 alpha:1] : sgrActiveGreenColor();
+    UIColor *inactiveFill = appleMusic ? UIColor.clearColor : [UIColor colorWithWhite:1.0 alpha:0.12];
     UIColor *fill = selected ? activeFill : inactiveFill;
 
     pill.backgroundColor = fill;
     pill.layer.backgroundColor = fill.CGColor;
     pill.layer.cornerRadius = MIN(17, CGRectGetHeight(pill.bounds) * 0.5);
     pill.layer.masksToBounds = YES;
+    pill.layer.borderWidth = appleMusic && !selected ? 0.75 : 0;
+    pill.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.24].CGColor;
 
-    UIColor *labelColor = selected ? UIColor.blackColor : SGRPrimary();
+    UIColor *labelColor = selected ? UIColor.whiteColor : SGRPrimary();
     SGForEachView(pill, ^(UIView *sub) {
         if ([sub isKindOfClass:UILabel.class]) {
             ((UILabel *)sub).textColor = labelColor;
