@@ -518,7 +518,7 @@ static void watchSlider(UIView *host) {
     slider.thumbTintColor = UIColor.clearColor;
 }
 
-static const CGFloat kSeekTrackRest = 4, kSeekTrackHeld = 4;
+static const CGFloat kSeekTrackRest = 7, kSeekTrackHeld = 18;
 
 %hook _TtCO17NowPlaying_ECMKit11ProgressBar6Slider
 - (BOOL)isTracking {
@@ -527,7 +527,7 @@ static const CGFloat kSeekTrackRest = 4, kSeekTrackHeld = 4;
 - (CGRect)trackRectForBounds:(CGRect)bounds {
     CGRect track = %orig;
     UISlider *slider = (UISlider *)self;
-    CGFloat height = slider.isTracking ? kSeekTrackHeld : kSeekTrackRest, midY = CGRectGetMidY(track);
+    CGFloat height = SGAppearanceModeStored() == SGAppearanceModeAppleMusic ? 4 : (slider.isTracking ? kSeekTrackHeld : kSeekTrackRest), midY = CGRectGetMidY(track);
     return CGRectMake(track.origin.x, midY - height / 2, track.size.width, height);
 }
 - (void)didMoveToWindow {
