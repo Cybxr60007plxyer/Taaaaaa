@@ -530,7 +530,40 @@
     ember.redRange = 0.12;
     ember.greenRange = 0.38;
     ember.blueRange = 0.08;
-    ember.contents = (__bridge id)[UIImage systemImageNamed:@"flame.fill"].CGImage;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(18, 24), NO, 0);
+    CGContextRef emberContext = UIGraphicsGetCurrentContext();
+    UIBezierPath *emberShape = [UIBezierPath bezierPath];
+    [emberShape moveToPoint:CGPointMake(9, 1)];
+    [emberShape addCurveToPoint:CGPointMake(3, 19)
+                  controlPoint1:CGPointMake(2, 9)
+                  controlPoint2:CGPointMake(1, 14)];
+    [emberShape addCurveToPoint:CGPointMake(15, 19)
+                  controlPoint1:CGPointMake(5, 25)
+                  controlPoint2:CGPointMake(14, 25)];
+    [emberShape addCurveToPoint:CGPointMake(9, 1)
+                  controlPoint1:CGPointMake(17, 10)
+                  controlPoint2:CGPointMake(13, 4)];
+    [emberShape closePath];
+    CGContextSaveGState(emberContext);
+    [emberShape addClip];
+    CGColorSpaceRef emberSpace = CGColorSpaceCreateDeviceRGB();
+    CGFloat emberColors[] = {
+        1.0, 0.95, 0.42, 1.0,
+        1.0, 0.38, 0.035, 0.95,
+        0.78, 0.055, 0.008, 0.0
+    };
+    CGFloat emberStops[] = {0.0, 0.48, 1.0};
+    CGGradientRef emberGradient = CGGradientCreateWithColorComponents(emberSpace, emberColors, emberStops, 3);
+    CGContextDrawRadialGradient(emberContext, emberGradient,
+                                CGPointMake(9, 12), 0,
+                                CGPointMake(9, 12), 13,
+                                kCGGradientDrawsAfterEndLocation);
+    CGGradientRelease(emberGradient);
+    CGColorSpaceRelease(emberSpace);
+    CGContextRestoreGState(emberContext);
+    UIImage *emberImage = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    ember.contents = (__bridge id)emberImage.CGImage;
     self.fireEmitter.emitterCells = @[ember];
     [self.layer addSublayer:self.fireEmitter];
 
