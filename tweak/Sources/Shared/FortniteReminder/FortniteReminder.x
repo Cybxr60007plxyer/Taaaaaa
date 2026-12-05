@@ -737,20 +737,20 @@ static void sgr_presentFortniteEventPage(void) {
     self.eventTokenView.transform = CGAffineTransformMakeScale(0.35, 0.35);
     [overlay addSubview:self.eventTokenView];
 
-    UILabel *phase = [self label:@"REALITY BREACH DETECTED" size:10 weight:UIFontWeightBlack color:[UIColor colorWithRed:1 green:0.78 blue:0.35 alpha:1]];
+    UILabel *phase = [self label:@"THE ISLAND IS IN DANGER" size:10 weight:UIFontWeightBlack color:[UIColor colorWithRed:1 green:0.78 blue:0.35 alpha:1]];
     phase.textAlignment = NSTextAlignmentCenter;
     phase.translatesAutoresizingMaskIntoConstraints = NO;
     [overlay addSubview:phase];
     self.eventPhaseLabel = phase;
 
-    UILabel *headline = [self label:@"THE LOOP IS\nCOLLAPSING" size:35 weight:UIFontWeightBlack color:UIColor.whiteColor];
+    UILabel *headline = [self label:@"THE ISLAND IS\nFALLING APART" size:35 weight:UIFontWeightBlack color:UIColor.whiteColor];
     headline.textAlignment = NSTextAlignmentCenter;
     headline.numberOfLines = 2;
     headline.translatesAutoresizingMaskIntoConstraints = NO;
     [overlay addSubview:headline];
     self.eventHeadlineLabel = headline;
 
-    UILabel *detail = [self label:@"Something is pulling the island apart." size:13 weight:UIFontWeightMedium color:[UIColor colorWithWhite:1 alpha:0.72]];
+    UILabel *detail = [self label:@"The Zero Point is out of control." size:13 weight:UIFontWeightMedium color:[UIColor colorWithWhite:1 alpha:0.72]];
     detail.textAlignment = NSTextAlignmentCenter;
     detail.numberOfLines = 0;
     detail.translatesAutoresizingMaskIntoConstraints = NO;
@@ -820,18 +820,18 @@ static void sgr_presentFortniteEventPage(void) {
     self.eventElapsed += 1;
     NSInteger t = self.eventElapsed;
     if (t == 5) {
-        self.eventPhaseLabel.text = @"THE ISLAND IS LOSING POWER";
-        self.eventHeadlineLabel.text = @"REALITY\nFRACTURE";
-        self.eventDetailLabel.text = @"The signal is breaking through. Stay with it.";
+        self.eventPhaseLabel.text = @"THE ISLAND IS BREAKING APART";
+        self.eventHeadlineLabel.text = @"THE ZERO POINT\nIS UNSTABLE";
+        self.eventDetailLabel.text = @"Get ready. Something is coming.";
         [self playFortniteEffect:1 volume:0.95];
         [UIView animateWithDuration:1.0 animations:^{
             self.eventTokenView.transform = CGAffineTransformMakeScale(1.18, 1.18);
             self.eventCoreView.alpha = 0.72;
         }];
     } else if (t == 13) {
-        self.eventPhaseLabel.text = @"AN UNKNOWN ENERGY IS APPROACHING";
-        self.eventHeadlineLabel.text = @"THE TOKEN\nIS ACTIVATING";
-        self.eventDetailLabel.text = @"Every fragment is being pulled into one point.";
+        self.eventPhaseLabel.text = @"THE ZERO POINT IS OVERLOADING";
+        self.eventHeadlineLabel.text = @"THE TOKEN\nIS POWERING UP";
+        self.eventDetailLabel.text = @"Everything is being pulled toward the Zero Point.";
         [self playFortniteEffect:4 volume:1.0];
         [UIView animateWithDuration:1.1 animations:^{
             self.eventTokenView.transform = CGAffineTransformMakeScale(0.82, 0.82);
@@ -839,18 +839,18 @@ static void sgr_presentFortniteEventPage(void) {
             self.eventCoreView.transform = CGAffineTransformMakeScale(1.28, 1.28);
         }];
     } else if (t == 22) {
-        self.eventPhaseLabel.text = @"FINAL SEQUENCE";
+        self.eventPhaseLabel.text = @"THIS IS IT";
         self.eventHeadlineLabel.text = @"3… 2… 1…";
-        self.eventDetailLabel.text = @"THE LOOP IS REBOOTING";
+        self.eventDetailLabel.text = @"HOLD ON TIGHT";
         [self playFortniteEffect:1 volume:1.0];
         [UIView animateWithDuration:0.7 animations:^{
             self.eventTokenView.transform = CGAffineTransformMakeScale(1.55, 1.55);
             self.eventTokenView.alpha = 1.0;
         }];
     } else if (t == 27) {
-        self.eventPhaseLabel.text = @"SIGNAL RESTORED";
+        self.eventPhaseLabel.text = @"THE ISLAND IS SAFE";
         self.eventHeadlineLabel.text = @"OUT OF TIME";
-        self.eventDetailLabel.text = @"The golden signal has been secured. You were here.";
+        self.eventDetailLabel.text = @"The storm has passed. You made it.";
         [self playFortniteEffect:4 volume:1.0];
         UIView *flash = [[UIView alloc] initWithFrame:self.eventOverlay.bounds];
         flash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -872,9 +872,9 @@ static void sgr_presentFortniteEventPage(void) {
             }];
         }];
     } else if (t == 33) {
-        self.eventPhaseLabel.text = @"EVENT COMPLETE";
-        self.eventHeadlineLabel.text = @"YOU MADE\nHISTORY";
-        self.eventDetailLabel.text = @"The Out of Time experience has ended.";
+        self.eventPhaseLabel.text = @"THAT’S THE END";
+        self.eventHeadlineLabel.text = @"THANKS FOR\nPLAYING";
+        self.eventDetailLabel.text = @"The event is over. Thanks for being here.";
         [UIView animateWithDuration:0.8 animations:^{
             self.eventHeadlineLabel.transform = CGAffineTransformMakeScale(1.06, 1.06);
         }];
