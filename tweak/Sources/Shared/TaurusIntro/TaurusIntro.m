@@ -17,8 +17,7 @@
 @property (nonatomic, strong) CAShapeLayer *progressTrack;
 @property (nonatomic, strong) CAShapeLayer *progressFill;
 @property (nonatomic, strong) UILabel *statusLabel;
-@property (nonatomic, strong) CAEmitterLayer *fireEmitter;
-@property (nonatomic, strong) CAGradientLayer *fireGlow;
+@property (nonatomic, strong) UILabel *statusDetailLabel;
 @property (nonatomic, strong) NSMutableArray<CALayer *> *starLayers;
 
 @end
@@ -457,23 +456,23 @@
     self.wordmark.font =
         [UIFont systemFontOfSize:25 weight:UIFontWeightLight];
     self.wordmark.attributedText = [[NSAttributedString alloc]
-        initWithString:@"TAURUS 2"
+        initWithString:@"TAURUS"
         attributes:@{
-            NSKernAttributeName: @5.0,
+            NSKernAttributeName: @7.0,
             NSForegroundColorAttributeName:
-                [UIColor colorWithRed:1.0 green:0.72 blue:0.34 alpha:1],
+                [UIColor colorWithWhite:0.94 alpha:1],
             NSFontAttributeName:
-                [UIFont systemFontOfSize:27 weight:UIFontWeightHeavy]
+                [UIFont systemFontOfSize:25 weight:UIFontWeightLight]
         }];
     self.wordmark.alpha = 0;
-    self.wordmark.layer.shadowColor = [UIColor colorWithRed:1 green:0.25 blue:0.04 alpha:1].CGColor;
-    self.wordmark.layer.shadowOpacity = 0.95;
-    self.wordmark.layer.shadowRadius = 18;
+    self.wordmark.layer.shadowColor = UIColor.whiteColor.CGColor;
+    self.wordmark.layer.shadowOpacity = 0.22;
+    self.wordmark.layer.shadowRadius = 9;
     self.wordmark.layer.shadowOffset = CGSizeZero;
     [self addSubview:self.wordmark];
 
     self.romanNumeral = [[UILabel alloc] init];
-    self.romanNumeral.text = @"";
+    self.romanNumeral.text = @"II";
     self.romanNumeral.textAlignment = NSTextAlignmentCenter;
     self.romanNumeral.textColor =
         [UIColor colorWithRed:0.72 green:0.79 blue:0.94 alpha:1];
@@ -489,83 +488,20 @@
     [self addSubview:self.brandLine];
 
     self.statusLabel = [[UILabel alloc] init];
-    self.statusLabel.text = @"GETTING YOUR MUSIC READY";
+    self.statusLabel.text = @"PREPARING YOUR EXPERIENCE";
     self.statusLabel.textAlignment = NSTextAlignmentCenter;
     self.statusLabel.textColor = [UIColor colorWithRed:0.68 green:0.77 blue:0.94 alpha:0.86];
     self.statusLabel.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightMedium];
     self.statusLabel.alpha = 0;
     [self addSubview:self.statusLabel];
 
-    self.fireGlow = [CAGradientLayer layer];
-    self.fireGlow.colors = @[
-        (__bridge id)[UIColor colorWithRed:1.0 green:0.20 blue:0.015 alpha:0.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:1.0 green:0.30 blue:0.025 alpha:0.34].CGColor,
-        (__bridge id)[UIColor colorWithRed:1.0 green:0.72 blue:0.12 alpha:0.0].CGColor
-    ];
-    self.fireGlow.startPoint = CGPointMake(0.5, 1);
-    self.fireGlow.endPoint = CGPointMake(0.5, 0);
-    self.fireGlow.opacity = 0;
-    [self.layer insertSublayer:self.fireGlow below:self.wordmark.layer];
-
-    self.fireEmitter = [CAEmitterLayer layer];
-    self.fireEmitter.emitterShape = kCAEmitterLayerLine;
-    self.fireEmitter.emitterMode = kCAEmitterLayerOutline;
-    self.fireEmitter.renderMode = kCAEmitterLayerAdditive;
-    self.fireEmitter.birthRate = 1;
-    CAEmitterCell *ember = [CAEmitterCell emitterCell];
-    ember.name = @"taurusFire";
-    ember.birthRate = 34;
-    ember.lifetime = 1.05;
-    ember.lifetimeRange = 0.45;
-    ember.velocity = 58;
-    ember.velocityRange = 34;
-    ember.emissionLongitude = (CGFloat)(-M_PI_2);
-    ember.emissionRange = 0.62;
-    ember.yAcceleration = -42;
-    ember.scale = 0.075;
-    ember.scaleRange = 0.065;
-    ember.scaleSpeed = -0.035;
-    ember.alphaSpeed = -0.85;
-    ember.color = [UIColor colorWithRed:1 green:0.36 blue:0.045 alpha:1].CGColor;
-    ember.redRange = 0.12;
-    ember.greenRange = 0.38;
-    ember.blueRange = 0.08;
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(18, 24), NO, 0);
-    CGContextRef emberContext = UIGraphicsGetCurrentContext();
-    UIBezierPath *emberShape = [UIBezierPath bezierPath];
-    [emberShape moveToPoint:CGPointMake(9, 1)];
-    [emberShape addCurveToPoint:CGPointMake(3, 19)
-                  controlPoint1:CGPointMake(2, 9)
-                  controlPoint2:CGPointMake(1, 14)];
-    [emberShape addCurveToPoint:CGPointMake(15, 19)
-                  controlPoint1:CGPointMake(5, 25)
-                  controlPoint2:CGPointMake(14, 25)];
-    [emberShape addCurveToPoint:CGPointMake(9, 1)
-                  controlPoint1:CGPointMake(17, 10)
-                  controlPoint2:CGPointMake(13, 4)];
-    [emberShape closePath];
-    CGContextSaveGState(emberContext);
-    [emberShape addClip];
-    CGColorSpaceRef emberSpace = CGColorSpaceCreateDeviceRGB();
-    CGFloat emberColors[] = {
-        1.0, 0.95, 0.42, 1.0,
-        1.0, 0.38, 0.035, 0.95,
-        0.78, 0.055, 0.008, 0.0
-    };
-    CGFloat emberStops[] = {0.0, 0.48, 1.0};
-    CGGradientRef emberGradient = CGGradientCreateWithColorComponents(emberSpace, emberColors, emberStops, 3);
-    CGContextDrawRadialGradient(emberContext, emberGradient,
-                                CGPointMake(9, 12), 0,
-                                CGPointMake(9, 12), 13,
-                                kCGGradientDrawsAfterEndLocation);
-    CGGradientRelease(emberGradient);
-    CGColorSpaceRelease(emberSpace);
-    CGContextRestoreGState(emberContext);
-    UIImage *emberImage = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    ember.contents = (__bridge id)emberImage.CGImage;
-    self.fireEmitter.emitterCells = @[ember];
-    [self.layer addSublayer:self.fireEmitter];
+    self.statusDetailLabel = [[UILabel alloc] init];
+    self.statusDetailLabel.text = @"PERSONALIZED AUDIO  •  TAURUS CORE";
+    self.statusDetailLabel.textAlignment = NSTextAlignmentCenter;
+    self.statusDetailLabel.textColor = [UIColor colorWithWhite:1 alpha:0.34];
+    self.statusDetailLabel.font = [UIFont systemFontOfSize:8 weight:UIFontWeightMedium];
+    self.statusDetailLabel.alpha = 0;
+    [self addSubview:self.statusDetailLabel];
 
     self.progressTrack = [CAShapeLayer layer];
     self.progressTrack.fillColor = UIColor.clearColor.CGColor;
@@ -629,14 +565,12 @@
         1
     );
 
-    self.romanNumeral.frame = CGRectZero;
-    self.fireGlow.frame = CGRectMake(width * 0.16,
-                                     CGRectGetMinY(self.wordmark.frame) - 22,
-                                     width * 0.68, 86);
-    self.fireEmitter.frame = self.bounds;
-    self.fireEmitter.emitterPosition = CGPointMake(width * 0.5,
-                                                    CGRectGetMaxY(self.wordmark.frame) + 2);
-    self.fireEmitter.emitterSize = CGSizeMake(MIN(width * 0.62, 250), 1);
+    self.romanNumeral.frame = CGRectMake(
+        20,
+        CGRectGetMaxY(self.brandLine.frame) + 7,
+        width - 40,
+        20
+    );
 
     CGRect orbitFrame = CGRectMake((width - emblemSize) * 0.5,
                                    centerY - emblemSize * 0.5,
@@ -655,6 +589,7 @@
 
     CGFloat statusY = MIN(height - 92, MAX(CGRectGetMaxY(self.romanNumeral.frame) + 46, height * 0.79));
     self.statusLabel.frame = CGRectMake(18, statusY, width - 36, 14);
+    self.statusDetailLabel.frame = CGRectMake(18, statusY + 19, width - 36, 12);
 
     CGFloat barWidth = MIN(width * 0.34, 132);
     CGFloat barY = statusY + 43;
@@ -724,35 +659,6 @@
         self.romanNumeral.alpha = 1;
     } completion:nil];
 
-    self.fireEmitter.birthRate = 1;
-    self.fireGlow.opacity = 1;
-
-    CABasicAnimation *firePulse = [CABasicAnimation animationWithKeyPath:@"opacity"];
-    firePulse.fromValue = @0.55;
-    firePulse.toValue = @1.0;
-    firePulse.duration = 0.42;
-    firePulse.autoreverses = YES;
-    firePulse.repeatCount = HUGE_VALF;
-    [self.fireGlow addAnimation:firePulse forKey:@"firePulse"];
-
-    CATransform3D brandBase = CATransform3DIdentity;
-    brandBase.m34 = -1.0 / 520.0;
-    CAKeyframeAnimation *brand3D = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
-    CATransform3D tiltA = CATransform3DRotate(brandBase, -0.13, 1, 0, 0);
-    CATransform3D tiltB = CATransform3DRotate(brandBase, 0.10, 0, 1, 0);
-    CATransform3D tiltC = CATransform3DRotate(brandBase, -0.07, 1, 0, 0);
-    brand3D.values = @[
-        [NSValue valueWithCATransform3D:tiltA],
-        [NSValue valueWithCATransform3D:tiltB],
-        [NSValue valueWithCATransform3D:tiltC],
-        [NSValue valueWithCATransform3D:tiltA]
-    ];
-    brand3D.keyTimes = @[@0, @0.34, @0.68, @1];
-    brand3D.duration = 3.2;
-    brand3D.repeatCount = HUGE_VALF;
-    brand3D.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-    [self.wordmark.layer addAnimation:brand3D forKey:@"taurusFire3D"];
-
     CABasicAnimation *orbitA = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
     orbitA.fromValue = @0;
     orbitA.toValue = @(M_PI * 2.0);
@@ -790,6 +696,7 @@
 
     [UIView animateWithDuration:0.7 delay:0.9 options:UIViewAnimationOptionCurveEaseOut animations:^{
         self.statusLabel.alpha = 1;
+        self.statusDetailLabel.alpha = 1;
     } completion:nil];
 
     CABasicAnimation *progress = [CABasicAnimation animationWithKeyPath:@"strokeEnd"];
