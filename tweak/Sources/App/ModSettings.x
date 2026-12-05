@@ -182,52 +182,12 @@ static void updatePlanBadge(UIView *root) {
 
 %end
 
-static void sg_styleRowIconView(UIView *view, UIColor *badgeColor) {
-    if (!view) return;
-    if ([view isKindOfClass:UIImageView.class] && badgeColor) {
-        UIImageView *iv = (UIImageView *)view;
-        iv.tintColor = UIColor.whiteColor;
-        iv.backgroundColor = badgeColor;
-        iv.layer.cornerRadius = 7.0;
-        iv.clipsToBounds = YES;
-    }
-    for (UIView *sub in view.subviews) {
-        sg_styleRowIconView(sub, badgeColor);
-    }
-}
-
 static SGModRow *coloredPageRow(NSString *title, NSString *symbol, UIColor *badgeColor, UIViewController *(^page)(void)) {
     SGModRow *row = SGWithSymbol(SGPageRow(title, page), symbol);
     if (badgeColor) {
         row.color = badgeColor;
     }
     return row;
-}
-
-static const double kRainbowSpinSeconds = 4;
-
-static UIColor *SGRainbowTextColor(CGFloat width, CGFloat height, double phase) {
-    width = MAX(1, width);
-    height = MAX(1, height);
-    NSArray<UIColor *> *stops = SGGlowRainbowColors();
-    NSUInteger count = stops.count;
-    if (count < 2) return UIColor.whiteColor;
-    NSMutableArray *colors = [NSMutableArray arrayWithCapacity:count];
-    for (UIColor *stop in stops) [colors addObject:(id)stop.CGColor];
-    CGFloat *locations = malloc(sizeof(CGFloat) * count);
-    for (NSUInteger i = 0; i < count; i++) locations[i] = (CGFloat)i / (CGFloat)(count - 1);
-    CGFloat offset = (CGFloat)phase * width;
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(width, height)];
-    UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-        CGGradientRef gradient = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colors, locations);
-        CGContextDrawLinearGradient(context.CGContext, gradient, CGPointMake(-offset, 0), CGPointMake(width - offset, 0), 0);
-        CGContextDrawLinearGradient(context.CGContext, gradient, CGPointMake(width - offset, 0), CGPointMake(2 * width - offset, 0), 0);
-        CGGradientRelease(gradient);
-        CGColorSpaceRelease(space);
-    }];
-    free(locations);
-    return [UIColor colorWithPatternImage:image];
 }
 
 #pragma mark - Taurus 0.61.0 Visualizer & Shader Overlay + Style Picker
