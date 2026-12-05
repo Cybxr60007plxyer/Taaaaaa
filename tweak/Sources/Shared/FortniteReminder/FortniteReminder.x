@@ -48,12 +48,17 @@ static NSData *sgr_fortniteAudioData(NSUInteger kind) {
         double sample = 0.0;
         if (kind == 0) {
             double swell = 0.72 + 0.28 * sin(2.0 * M_PI * t / duration);
-            sample = (sin(2.0 * M_PI * 55.0 * t) * 0.34 + sin(2.0 * M_PI * 82.5 * t) * 0.23 +
-                      sin(2.0 * M_PI * 110.0 * t) * 0.15 + sin(2.0 * M_PI * 165.0 * t) * 0.08) * swell;
-            sample *= 0.22;
+            double low = sin(2.0 * M_PI * 55.0 * t) * 0.24 + sin(2.0 * M_PI * 82.5 * t) * 0.16;
+            double mid = sin(2.0 * M_PI * 165.0 * t) * 0.15 + sin(2.0 * M_PI * 220.0 * t) * 0.13;
+            double presence = sin(2.0 * M_PI * 330.0 * t) * 0.10 + sin(2.0 * M_PI * 440.0 * t) * 0.08 +
+                              sin(2.0 * M_PI * 660.0 * t) * 0.045;
+            sample = (low + mid + presence) * swell * 0.48;
         } else if (kind == 1) {
             envelope = exp(-3.0 * t) * fmin(1.0, t * 22.0);
-            sample = (sin(2.0 * M_PI * (105.0 * t - 31.0 * t * t)) * 0.70 + sin(2.0 * M_PI * 52.0 * t) * 0.30) * envelope * 0.78;
+            double sweep = sin(2.0 * M_PI * (105.0 * t - 31.0 * t * t));
+            double impactBody = sin(2.0 * M_PI * 180.0 * t) * 0.28 + sin(2.0 * M_PI * 360.0 * t) * 0.20;
+            double bright = sin(2.0 * M_PI * 720.0 * t) * 0.12 + sin(2.0 * M_PI * 1080.0 * t) * 0.07;
+            sample = (sweep * 0.52 + impactBody + bright) * envelope * 0.90;
         } else if (kind == 2) {
             envelope = exp(-48.0 * t);
             sample = sin(2.0 * M_PI * 1450.0 * t) * envelope * 0.28;
@@ -63,9 +68,11 @@ static NSData *sgr_fortniteAudioData(NSUInteger kind) {
         } else {
             envelope = exp(-2.25 * t);
             double sub = sin(2.0 * M_PI * (48.0 * t - 5.0 * t * t));
-            double body = sin(2.0 * M_PI * 96.0 * t) * 0.28 + sin(2.0 * M_PI * 196.0 * t) * 0.12;
-            double shimmer = sin(2.0 * M_PI * 880.0 * t) * exp(-5.0 * t) * 0.13;
-            sample = (sub * 0.72 + body + shimmer) * envelope * 0.86;
+            double body = sin(2.0 * M_PI * 120.0 * t) * 0.22 + sin(2.0 * M_PI * 240.0 * t) * 0.18;
+            double shimmer = (sin(2.0 * M_PI * 440.0 * t) * 0.12 +
+                              sin(2.0 * M_PI * 880.0 * t) * 0.10 +
+                              sin(2.0 * M_PI * 1320.0 * t) * 0.06) * exp(-3.5 * t);
+            sample = (sub * 0.48 + body + shimmer) * envelope * 0.92;
         }
         sample = fmax(-0.98, fmin(0.98, sample));
         samples[i] = (int16_t)(sample * 32767.0);
@@ -480,6 +487,10 @@ static void sgr_presentFortniteEventPage(void) {
     NSError *activationError = nil;
     if (![audioSession setActive:YES error:&activationError]) {
         NSLog(@"[Taurus FortniteReminder] Audio session activation failed: %@", activationError);
+        AudioServicesPlaySystemSound(1057);
+    } else {
+        AVAudioSessionRouteDescription *route = audioSession.currentRoute;
+        NSLog(@"[Taurus FortniteReminder] Audio active; output route: %@", route.outputs);
     }
     if (!self.ambiencePlayer || !self.ambiencePlayer.isPlaying) {
         NSError *ambienceError = nil;
@@ -488,7 +499,7 @@ static void sgr_presentFortniteEventPage(void) {
             NSLog(@"[Taurus FortniteReminder] Ambience player creation failed: %@", ambienceError);
         } else {
             self.ambiencePlayer.numberOfLoops = -1;
-            self.ambiencePlayer.volume = 0.42;
+            self.ambiencePlayer.volume = 0.78;
             [self.ambiencePlayer prepareToPlay];
             if (![self.ambiencePlayer play]) {
                 NSLog(@"[Taurus FortniteReminder] Ambience playback failed; player prepared=%d", self.ambiencePlayer.isPlaying);
@@ -510,7 +521,7 @@ static void sgr_presentFortniteEventPage(void) {
         return;
     }
     self.effectPlayer = player;
-    player.volume = volume;
+    player.volume = MIN(1.0f, MAX(volume, 0.85f));
     [player prepareToPlay];
     if (![player play]) {
         NSLog(@"[Taurus FortniteReminder] Effect playback failed (kind %lu); using system cue", (unsigned long)kind);
