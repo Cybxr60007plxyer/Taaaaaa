@@ -3,6 +3,7 @@
 #import "Shared/Lyrics/Lyrics.h"
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
+#import <math.h>
 #include <string.h>
 
 static NSString * const SGNOVAVoiceEnabledKey = @"spotifyglass.nova.voice.enabled";
@@ -20,6 +21,7 @@ static NSMutableArray<NSDictionary<NSString *, NSString *> *> *SGNOVAMessages;
 static __weak UIWindow *SGNOVABubbleWindow;
 static UIView *SGNOVABubble;
 static __weak UIViewController *SGNOVAChatController;
+static NSString *SGNOVAModelStatusText(void);
 
 @interface SGNOVAModelDownloader : NSObject <NSURLSessionDownloadDelegate>
 @property (nonatomic, strong) NSURLSession *session;
@@ -759,7 +761,7 @@ static void SGNOVAPresentPlaylistComposer(UIViewController *presenter) {
         [presenter presentViewController:working animated:YES completion:nil];
         SGNOVACreatePlaylistForMood(name, mood, ^(NSString *link, NSString *error) {
             [working dismissViewControllerAnimated:YES completion:^{
-                NSString *message = error ?: [NSString stringWithFormat:@"Your playlist is saved in Spotify.\\n\\n%@", link];
+                NSString *message = error ?: [NSString stringWithFormat:@"Your playlist is saved in Spotify.\n\n%@", link];
                 UIAlertController *result = [UIAlertController alertControllerWithTitle:error ? @"Could not create playlist" : @"Playlist created" message:message preferredStyle:UIAlertControllerStyleAlert];
                 [result addAction:[UIAlertAction actionWithTitle:@"Done" style:UIAlertActionStyleCancel handler:nil]];
                 if (link.length) [result addAction:[UIAlertAction actionWithTitle:@"Open in Spotify" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
