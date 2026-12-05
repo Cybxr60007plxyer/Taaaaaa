@@ -28,6 +28,7 @@
 #import "Shared/AutoMix/AutoMix.h"
 #import "Shared/GameMode/GameMode.h"
 #import "Shared/PlayerTitleColor/PlayerTitleColor.h"
+#import "Redesigned/Playlist/PlaylistMotion.h"
 #import "Shared/NOVA/NOVA.h"
 #import "Shared/TaurusIntro/TaurusOnboarding.h"
 
@@ -686,6 +687,10 @@ static UIViewController *modSettingsPage(void) {
     titleColor.value = ^NSString *{ return SGInt(SGKeyPlayerTitleColorMode, 0) == 1 ? @"Rainbow" : @"Custom color"; };
     titleColor.refreshOn = SGPlayerTitleColorDidChangeNotification;
 
+    SGModRow *playlistMotion = coloredPageRow(@"Animated playlist cover", @"photo.artframe", purple, ^UIViewController *{ return SGPlaylistMotionSettingsPage(); });
+    playlistMotion.value = ^NSString *{ return SGPlaylistMotionEnabled() ? @"On" : @"Off"; };
+    playlistMotion.refreshOn = SGPlaylistMotionDidChangeNotification;
+
     SGModRow *flashlightSync = coloredPageRow(
         @"Flashlight Sync",
         @"flashlight.on.fill",
@@ -714,6 +719,7 @@ static UIViewController *modSettingsPage(void) {
         autoMix,
         gameMode,
         titleColor,
+        playlistMotion,
         flashlightSync,
     ]];
     if (@available(iOS 17.0, *)) {
